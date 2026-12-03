@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { RoomCall } from './roomCall';
 import type { User } from 'firebase/auth';
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type SendMessage } from './chat';
 
@@ -16,6 +17,7 @@ interface RoomListeners {
   messageReceived(message: ChatMessage): void;
   membersChanged(members: string[]): void;
   profilesChanged(profiles: Participant[]): void;
+  callChanged(call: RoomCall | null): void;
   renamed(name: string): void;
   deleted(): void;
   missing(): void;
@@ -30,6 +32,12 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
     return () => {};
   }
   let active = true;
+  let call: RoomCall | null = null;
+  const endCall = () => {
+    call?.close();
+    call = null;
+    if (active) listeners.callChanged(null);
+  };
   let joinedBefore = false;
   let admitted = false;
   const members = new Set<string>();
@@ -75,6 +83,16 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
         joinedBefore = true;
         admitted = true;
         listeners.joined(send);
+        if (Array.isArray(ack.iceServers) && typeof RTCPeerConnection !== 'undefined' && typeof MediaStream !== 'undefined') {
+          call = new RoomCall(socket, roomId, user.uid, ack.iceServers, (audioEnabled, videoEnabled) => {
+            const me = profiles.get(user.uid);
+            if (me) profiles.set(user.uid, { ...me, audioEnabled, videoEnabled });
+            publishProfiles();
+          });
+          listeners.callChanged(call);
+          // Solo quien entra ofrece a los ya presentes; no hay ofertas cruzadas.
+          for (const uid of members) if (uid !== user.uid) call.offer(uid);
+        }
       } else if (ack.code === 'ROOM_NOT_FOUND' || ack.code === 'INVALID_ROOM_ID') {
         if (joinedBefore) listeners.deleted();
         else listeners.missing();
@@ -93,6 +111,7 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   socket.on('presence:left', ({ roomId: id, uid }) => {
     if (id !== roomId) return;
     members.delete(uid);
+    call?.leave(uid);
     profiles.delete(uid);
     publishProfiles();
     listeners.membersChanged([...members]);
@@ -106,22 +125,43 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   socket.on('room:updated', (data) => {
     if (data?.roomId === roomId && typeof data.name === 'string') listeners.renamed(data.name);
   });
+  for (const event of ['webrtc:offer', 'webrtc:answer']) {
+    socket.on(event, ({ roomId: id, from, sdp }) => {
+      if (id === roomId && members.has(from)) call?.description(from, sdp);
+    });
+  }
+  socket.on('webrtc:ice-candidate', ({ roomId: id, from, candidate }) => {
+    if (id === roomId && members.has(from)) call?.candidate(from, candidate);
+  });
   socket.on('room:deleted', (data) => {
     if (data?.roomId === roomId) {
       admitted = false;
+      endCall();
       listeners.deleted();
     }
   });
   socket.on('connect_error', listeners.unavailable);
   socket.on('disconnect', (reason) => {
     admitted = false;
+    endCall();
+    members.clear();
+    profiles.clear();
+    listeners.membersChanged([]);
+    publishProfiles();
     listeners.unavailable();
     // El servidor cierra la conexión cuando vence el token.
     if (reason === 'io server disconnect') socket.connect();
   });
   socket.connect();
+  const hide = () => socket.disconnect();
+  const restore = (event: PageTransitionEvent) => { if (event.persisted) socket.connect(); };
+  window.addEventListener('pagehide', hide);
+  window.addEventListener('pageshow', restore);
   return () => {
     active = false;
+    endCall();
+    window.removeEventListener('pagehide', hide);
+    window.removeEventListener('pageshow', restore);
     socket.removeAllListeners();
     socket.disconnect();
   };

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -6,6 +6,8 @@ import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
 import { watchRoom, type Participant } from '../services/roomEvents';
 import { RoomStage } from '../components/RoomStage';
+import { CallControls, CallMedia } from '../components/CallMedia';
+import { type RoomCall, idleSnapshot, noSubscription } from '../services/roomCall';
 import { RoomActions } from '../components/RoomActions';
 import { RoomChat } from '../components/RoomChat';
 import { useRoomChat } from '../hooks/useRoomChat';
@@ -38,6 +40,8 @@ function RoomView({ id }: { id: string }) {
   const isHost = ownerId === firebaseUser?.uid;
   const [members, setMembers] = useState<string[]>([]);
   const [profiles, setProfiles] = useState<Participant[]>([]);
+  const [call, setCall] = useState<RoomCall | null>(null);
+  const media = useSyncExternalStore(call?.subscribe ?? noSubscription, call?.getSnapshot ?? idleSnapshot);
   const [mobilePanel, setMobilePanel] = useState<'chat' | 'people'>('chat');
   const [panelOpen, setPanelOpen] = useState(true);
   const [liveError, setLiveError] = useState(false);
@@ -81,6 +85,7 @@ function RoomView({ id }: { id: string }) {
           messageReceived: onMessage,
           membersChanged: setMembers,
           profilesChanged: setProfiles,
+          callChanged: setCall,
           renamed: setName,
           // El evento bloquea la sala antes de que la API termine de borrar los mensajes.
           // Quien inició el DELETE espera su 204; los demás salen de inmediato.
@@ -115,7 +120,12 @@ function RoomView({ id }: { id: string }) {
     username: member === uid ? profile?.username ?? '' : '', avatarUrl: null,
     audioEnabled: false, videoEnabled: false,
   });
-  const stage = <RoomStage people={people} uid={uid} ownerId={ownerId} connected={chat.connected} unavailable={liveError} />;
+  const stage = <RoomStage people={people} uid={uid} ownerId={ownerId} connected={chat.connected} unavailable={liveError}
+    media={person => {
+      const stream = media.streams.get(person.uid);
+      return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} name={person.displayName} />;
+    }}
+    controls={chat.connected && <CallControls call={call} state={media} />} />;
 
   const retry = () => {
     setLoadState('loading');

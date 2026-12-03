@@ -1,0 +1,94 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import type { Socket } from 'socket.io-client';
+import { RoomCall } from '../src/services/roomCall';
+import { PeerMedia } from '../src/services/peerMedia';
+
+class TestStream {
+  tracks: MediaStreamTrack[] = [];
+  getTracks() { return [...this.tracks]; }
+  getAudioTracks() { return this.tracks.filter(track => track.kind === 'audio'); }
+  getVideoTracks() { return this.tracks.filter(track => track.kind === 'video'); }
+  addTrack(track: MediaStreamTrack) { this.tracks.push(track); }
+  removeTrack(track: MediaStreamTrack) { this.tracks = this.tracks.filter(item => item !== track); }
+}
+
+function fixture() {
+  vi.stubGlobal('MediaStream', TestStream);
+  const capture = vi.fn();
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture } });
+  const emit = vi.fn().mockResolvedValue({ ok: true });
+  const socket = { connected: true, timeout: () => ({ emitWithAck: emit }) };
+  const ownState = vi.fn();
+  const call = new RoomCall(socket as unknown as Socket, 'room', 'ana', [], ownState);
+  return { capture, emit, call, ownState };
+}
+function device(kind: string) {
+  const stream = new TestStream();
+  const stop = vi.fn();
+  stream.addTrack({ kind, readyState: 'live', stop } as unknown as MediaStreamTrack);
+  return { stream, stop };
+}
+afterEach(() => vi.unstubAllGlobals());
+
+it('conserva el audio si se deniega la cámara y detiene ambos dispositivos al salir', async () => {
+  const { call, capture, emit } = fixture();
+  const audio = device('audio');
+  const video = device('video');
+  capture.mockResolvedValueOnce(audio.stream).mockRejectedValueOnce(new DOMException('', 'NotAllowedError')).mockResolvedValueOnce(video.stream);
+  await call.toggle('audio');
+  await call.toggle('video');
+  expect(call.getSnapshot()).toMatchObject({ audio: true, video: false, notice: expect.stringMatching(/permisos del sitio.*chat/) });
+  await call.toggle('video');
+  expect(emit).toHaveBeenLastCalledWith('media:state', { roomId: 'room', audioEnabled: true, videoEnabled: true });
+  call.close();
+  expect(audio.stop).toHaveBeenCalledOnce();
+  expect(video.stop).toHaveBeenCalledOnce();
+});
+
+it('libera la cámara si el permiso llega después de salir y no publica un estado obsoleto', async () => {
+  const { call, capture, emit } = fixture();
+  const video = device('video');
+  let grant!: (stream: TestStream) => void;
+  capture.mockReturnValue(new Promise<TestStream>(resolve => { grant = resolve; }));
+  const first = call.toggle('video');
+  await call.toggle('video');
+  expect(capture).toHaveBeenCalledTimes(1);
+  call.close();
+  grant(video.stream);
+  await first;
+  expect(video.stop).toHaveBeenCalledOnce();
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it('explica la ausencia de dispositivo y permite reintentar sin recargar la sala', async () => {
+  const { call, capture } = fixture();
+  capture.mockRejectedValueOnce(new DOMException('', 'NotFoundError')).mockResolvedValueOnce(device('audio').stream);
+  await call.toggle('audio');
+  expect(call.getSnapshot().notice).toContain('Conecta un dispositivo');
+  await call.toggle('audio');
+  expect(call.getSnapshot().audio).toBe(true);
+  await call.toggle('audio');
+  expect(call.getSnapshot().audio).toBe(false);
+});
+
+it('retiene ICE temprano hasta aplicar la oferta y emite una respuesta dirigida', async () => {
+  fixture();
+  const order: string[] = [];
+  class Peer {
+    remoteDescription?: RTCSessionDescriptionInit;
+    setRemoteDescription(sdp: RTCSessionDescriptionInit) { this.remoteDescription = sdp; order.push('oferta'); }
+    addIceCandidate() { order.push('ICE'); }
+    getTransceivers() { return []; }
+    createAnswer() { return { type: 'answer', sdp: 'respuesta' }; }
+    setLocalDescription() { order.push('respuesta'); }
+    close() { order.push('salida'); }
+  }
+  vi.stubGlobal('RTCPeerConnection', Peer);
+  const send = vi.fn();
+  const peer = new PeerMedia([], new MediaStream(), send, vi.fn(), vi.fn());
+  peer.candidate({ candidate: 'candidato' });
+  peer.description({ type: 'offer', sdp: 'oferta' });
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith('webrtc:answer', { sdp: { type: 'answer', sdp: 'respuesta' } }));
+  peer.close();
+  expect(order).toEqual(['oferta', 'ICE', 'respuesta', 'salida']);
+});
