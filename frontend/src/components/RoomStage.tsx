@@ -25,12 +25,13 @@ export function RoomStage({ people, uid, ownerId, connected, unavailable, media,
       <span role="status" className="text-xs text-slate-200">{unavailable ? 'Conexión interrumpida' : connected
         ? `${people.length} ${people.length === 1 ? 'persona conectada' : 'personas conectadas'}` : 'Conectando…'}</span>
     </header>
-    <ul className="room-tiles grid gap-3 p-4" aria-label="Cuadrícula de participantes">
+    <ul className="room-tiles grid gap-3 p-4" data-many={people.length > 4} aria-label="Cuadrícula de participantes">
       {people.map(person => <li key={person.uid} className="relative isolate aspect-video overflow-hidden rounded-xl border border-slate-700 bg-gradient-to-br from-slate-800 to-slate-950">
         <div className="absolute inset-0 grid place-content-center">
-          <span aria-hidden="true" className="grid size-14 place-items-center rounded-full border border-indigo-400 bg-indigo-600 font-bold">
+          <span aria-hidden="true" className="mx-auto grid size-14 place-items-center rounded-full border border-indigo-400 bg-indigo-600 font-bold">
             {person.displayName.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
           </span>
+          <span className="mt-1 text-center text-xs text-slate-300">{person.videoEnabled ? 'Cámara activa' : 'Cámara apagada'}</span>
         </div>
         {media?.(person)}
         {person.uid === ownerId && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-slate-950/90 px-2 py-1 text-xs text-indigo-200">

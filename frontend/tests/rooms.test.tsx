@@ -137,7 +137,7 @@ describe('US-06 | E1 y E3 | crear sala', () => {
 
     expect(create).toHaveBeenCalledWith('Álgebra');
     expect(await screen.findByRole('heading', { level: 1, name: 'Álgebra' })).toBeInTheDocument();
-    expect(screen.getByText(/Tu rol:/)).toHaveTextContent('Tu rol: Anfitrión');
+    expect(screen.getByText('Tu rol:').parentElement).toHaveTextContent('Tu rol: Anfitrión');
     const confirmation = screen.getByText(/Sala «Álgebra» creada/).closest('[role="status"]');
     expect(confirmation).toHaveFocus();
     expect(screen.getAllByText(created.id).length).toBeGreaterThan(0);
@@ -275,7 +275,7 @@ describe('US-07 | gestión de salas', () => {
     vi.spyOn(roomsApi, 'listMine').mockResolvedValue({ success: true, rooms: [] });
     renderAt(`/salas/${older.id}`);
     await screen.findByRole('heading', { name: older.name });
-    expect(screen.getByText(/Tu rol:/)).toHaveTextContent('Participante');
+    expect(screen.getByText('Tu rol:').parentElement).toHaveTextContent('Participante');
     expect(screen.queryByRole('button', { name: /acciones de la sala|editar|eliminar/i })).not.toBeInTheDocument();
     const events = vi.mocked(watchRoom).mock.calls[0][2];
     act(() => events.renamed('Literatura'));
@@ -353,7 +353,7 @@ describe('US-08 | unirse a una sala', () => {
     expect(id).toBe(older.id);
     act(() => { events.membersChanged([room.ownerId, sessionUser.uid]); events.joined(vi.fn()); });
     expect(screen.getByRole('heading', { name: room.name })).toHaveFocus();
-    expect(screen.getByText(/Tu rol:/)).toHaveTextContent('Participante');
+    expect(screen.getByText('Tu rol:').parentElement).toHaveTextContent('Participante');
     expect(screen.getByText('2 personas conectadas')).toBeInTheDocument();
     act(() => events.membersChanged([sessionUser.uid]));
     expect(screen.getByText('1 persona conectada')).toBeInTheDocument();

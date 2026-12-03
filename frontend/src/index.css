@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+.room-stage { container-type: inline-size; }
+.room-tiles { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 32rem) {
+  .room-tiles:has(> li:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 48rem) {
+  .room-tiles[data-many="true"]:has(> li:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

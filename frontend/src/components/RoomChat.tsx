@@ -40,7 +40,7 @@ export function RoomChat({ messages, liveCount, latestLive, history, uid, visibl
   }, [messages, readCount, visibleOnMobile]);
 
   return (
-    <section id="room-chat" aria-labelledby="room-chat-title" className={`${visibleOnMobile ? 'block' : 'hidden lg:block'} lg:col-span-8 min-w-0 self-start bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm`}>
+    <section id="room-chat" hidden={!visibleOnMobile} aria-labelledby="room-chat-title" className="min-w-0 self-start bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
       <header className="px-5 py-4 flex justify-between gap-3 border-b border-slate-200">
         <h2 id="room-chat-title" className="flex items-center gap-2 font-bold text-slate-900">
           <MessageSquare size={18} className="text-indigo-600" aria-hidden="true" />Chat
