@@ -2,10 +2,20 @@ import { io } from 'socket.io-client';
 import type { User } from 'firebase/auth';
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type SendMessage } from './chat';
 
+export interface Participant {
+  uid: string;
+  displayName: string;
+  username: string;
+  avatarUrl: string | null;
+  audioEnabled: boolean;
+  videoEnabled: boolean;
+}
+
 interface RoomListeners {
   joined(send: SendMessage): void;
   messageReceived(message: ChatMessage): void;
   membersChanged(members: string[]): void;
+  profilesChanged(profiles: Participant[]): void;
   renamed(name: string): void;
   deleted(): void;
   missing(): void;
@@ -23,6 +33,8 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   let joinedBefore = false;
   let admitted = false;
   const members = new Set<string>();
+  const profiles = new Map<string, Participant>();
+  const publishProfiles = () => listeners.profilesChanged([...profiles.values()]);
   const socket = io(url, {
     autoConnect: false,
     auth: (done) => {
@@ -56,6 +68,9 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
       if (ack.ok && ack.roomId === roomId) {
         members.clear();
         for (const uid of ack.members) members.add(uid);
+        profiles.clear();
+        for (const profile of ack.participants ?? []) profiles.set(profile.uid, profile);
+        publishProfiles();
         listeners.membersChanged([...members]);
         joinedBefore = true;
         admitted = true;
@@ -68,15 +83,25 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
       if (active && connection === socket.id) listeners.unavailable();
     }
   });
-  socket.on('presence:joined', ({ roomId: id, uid }) => {
+  socket.on('presence:joined', ({ roomId: id, uid, participant }) => {
     if (id !== roomId) return;
     members.add(uid);
+    if (participant) profiles.set(uid, participant);
+    publishProfiles();
     listeners.membersChanged([...members]);
   });
   socket.on('presence:left', ({ roomId: id, uid }) => {
     if (id !== roomId) return;
     members.delete(uid);
+    profiles.delete(uid);
+    publishProfiles();
     listeners.membersChanged([...members]);
+  });
+  socket.on('media:updated', ({ roomId: id, uid, audioEnabled, videoEnabled }) => {
+    const profile = profiles.get(uid);
+    if (id !== roomId || !profile) return;
+    profiles.set(uid, { ...profile, audioEnabled, videoEnabled });
+    publishProfiles();
   });
   socket.on('room:updated', (data) => {
     if (data?.roomId === roomId && typeof data.name === 'string') listeners.renamed(data.name);

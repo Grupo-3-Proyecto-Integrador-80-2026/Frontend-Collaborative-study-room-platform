@@ -4,7 +4,8 @@ import { ArrowLeft, CheckCircle2, Copy, SearchX, ShieldCheck, Users } from 'luci
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
-import { watchRoom } from '../services/roomEvents';
+import { watchRoom, type Participant } from '../services/roomEvents';
+import { RoomStage } from '../components/RoomStage';
 import { RoomActions } from '../components/RoomActions';
 import { RoomChat } from '../components/RoomChat';
 import { useRoomChat } from '../hooks/useRoomChat';
@@ -36,6 +37,7 @@ function RoomView({ id }: { id: string }) {
   const [ownerId, setOwnerId] = useState('');
   const isHost = ownerId === firebaseUser?.uid;
   const [members, setMembers] = useState<string[]>([]);
+  const [profiles, setProfiles] = useState<Participant[]>([]);
   const [mobilePanel, setMobilePanel] = useState<'chat' | 'people'>('chat');
   const [liveError, setLiveError] = useState(false);
   const [notice, setNotice] = useState('');
@@ -77,6 +79,7 @@ function RoomView({ id }: { id: string }) {
           },
           messageReceived: onMessage,
           membersChanged: setMembers,
+          profilesChanged: setProfiles,
           renamed: setName,
           // El evento bloquea la sala antes de que la API termine de borrar los mensajes.
           // Quien inició el DELETE espera su 204; los demás salen de inmediato.
@@ -105,6 +108,13 @@ function RoomView({ id }: { id: string }) {
     if (loadState !== 'ready') return;
     (createdRef.current ?? titleRef.current)?.focus();
   }, [loadState]); // El foco solo cambia al entrar, no al renombrar la sala.
+
+  const people = members.map(member => profiles.find(person => person.uid === member) ?? {
+    uid: member, displayName: member === uid ? fullName || 'Tú' : 'Participante',
+    username: member === uid ? profile?.username ?? '' : '', avatarUrl: null,
+    audioEnabled: false, videoEnabled: false,
+  });
+  const stage = <RoomStage people={people} uid={uid} ownerId={ownerId} connected={chat.connected} unavailable={liveError} />;
 
   const retry = () => {
     setLoadState('loading');
@@ -228,6 +238,7 @@ function RoomView({ id }: { id: string }) {
           onDeleted={() => leaveDeleted(true)} /></div>}
       </section>
 
+      {stage}
       <div role="group" aria-label="Vista de la sala" className="flex gap-2 mb-3 lg:hidden">
         <Button variant={mobilePanel === 'chat' ? 'primary' : 'outline'} aria-controls="room-chat"
           aria-pressed={mobilePanel === 'chat'} onClick={() => setMobilePanel('chat')}>Chat</Button>
@@ -261,7 +272,6 @@ function RoomView({ id }: { id: string }) {
             </div>
             <div aria-live="polite" aria-relevant="all">
               {!liveError && members.length > 0 && <>
-                <p className="text-xs text-slate-600 mt-3">{members.length} {members.length === 1 ? 'persona conectada' : 'personas conectadas'}</p>
                 <ul className="space-y-2 mt-2">
                   {members.filter(uid => uid !== firebaseUser?.uid).map(uid => (
                     <li key={uid} className="p-3 bg-slate-50 rounded-xl text-sm text-slate-700 break-all">
