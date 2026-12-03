@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
+import { Mic, MicOff, Play, Video, VideoOff } from 'lucide-react';
 import type { RoomCall, idleCall } from '../services/roomCall';
 
 export function CallMedia({ stream, local, camera, name }: {
@@ -7,21 +7,48 @@ export function CallMedia({ stream, local, camera, name }: {
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [blocked, setBlocked] = useState(false);
+  const blockedRef = useRef(false);
   useEffect(() => {
     const video = ref.current!;
     video.srcObject = stream;
     let active = true;
-    void video.play().catch(error => {
-      if (active && error.name === 'NotAllowedError') setBlocked(true);
-    });
-    return () => { active = false; video.srcObject = null; };
+    const mark = (value: boolean) => {
+      if (!active) return;
+      blockedRef.current = value;
+      setBlocked(value);
+    };
+    const start = () => {
+      // El audio remoto solo suena tras un gesto del receptor; si se bloquea,
+      // reintentamos en la primera interacción en vez de depender de la cámara.
+      void video.play().then(() => mark(false)).catch((error: DOMException) => mark(error.name === 'NotAllowedError'));
+    };
+    const retry = () => { if (blockedRef.current) start(); };
+    // Cualquier clic o tecla de la página desbloquea la reproducción con sonido.
+    document.addEventListener('pointerdown', retry);
+    document.addEventListener('keydown', retry);
+    // El navegador puede arrancar el elemento por su cuenta (por ejemplo, al
+    // recibir vídeo); en ese caso el aviso debe desaparecer igualmente.
+    const onPlaying = () => mark(false);
+    video.addEventListener('playing', onPlaying);
+    start();
+    return () => {
+      active = false;
+      video.srcObject = null;
+      video.removeEventListener('playing', onPlaying);
+      document.removeEventListener('pointerdown', retry);
+      document.removeEventListener('keydown', retry);
+    };
   }, [stream]);
   return <>
     <video ref={ref} muted={local} playsInline autoPlay aria-label={`Video de ${name}`}
       className={`absolute inset-0 size-full object-cover ${camera ? '' : 'opacity-0'}`} />
-    {blocked && <button type="button" className="absolute right-2 top-2 rounded bg-indigo-700 px-3 py-2 text-sm"
-      onClick={() => void ref.current?.play().then(() => setBlocked(false)).catch(() => setBlocked(true))}>
-      Reproducir {local ? 'vista previa' : 'audio y video'}
+    {blocked && <button type="button"
+      aria-label={local ? 'Reproducir vista previa' : `Pulsa para escuchar a ${name}`}
+      className="absolute inset-0 z-10 grid place-items-center bg-slate-950/40 p-4"
+      onClick={() => void ref.current?.play().then(() => { blockedRef.current = false; setBlocked(false); }).catch(() => {})}>
+      <span className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+        <Play size={16} aria-hidden="true" />{local ? 'Pulsa para ver tu vista previa' : 'Pulsa para escuchar'}
+      </span>
     </button>}
   </>;
 }
