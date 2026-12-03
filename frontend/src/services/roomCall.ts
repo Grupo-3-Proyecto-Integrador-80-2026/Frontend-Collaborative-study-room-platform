@@ -61,7 +61,7 @@ export class RoomCall {
     }
   }
 
-  private connectionFailed = () => this.update({ notice: 'No pudimos conectar los medios. Sal de la sala y vuelve a entrar para reintentar. El chat sigue disponible.' });
+  private connectionFailed = () => this.update({ notice: 'No pudimos conectar el audio y el video. Sal de la sala y vuelve a entrar para reintentar. El chat sigue disponible.' });
 
   private peer(uid: string) {
     if (this.closed || uid === this.uid) return;
