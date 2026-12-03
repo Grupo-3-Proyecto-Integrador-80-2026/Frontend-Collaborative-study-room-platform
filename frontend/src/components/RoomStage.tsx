@@ -1,0 +1,49 @@
+import type { ReactNode } from 'react';
+import { Mic, MicOff, ShieldCheck, Video, VideoOff } from 'lucide-react';
+import type { Participant } from '../services/roomEvents';
+
+export function MediaBadges({ audioEnabled, videoEnabled }: Pick<Participant, 'audioEnabled' | 'videoEnabled'>) {
+  const Camera = videoEnabled ? Video : VideoOff;
+  const Microphone = audioEnabled ? Mic : MicOff;
+  return <span className="flex flex-wrap gap-1 text-xs">
+    <span className="inline-flex items-center gap-1 rounded border border-slate-500 px-1.5 py-0.5">
+      <Camera size={13} aria-hidden="true" />{videoEnabled ? 'Cám' : 'Sin cám'}
+    </span>
+    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${audioEnabled ? 'text-emerald-300 border-emerald-700' : 'text-amber-200 border-amber-700'}`}>
+      <Microphone size={13} aria-hidden="true" />{audioEnabled ? 'Mic on' : 'Mic off'}
+    </span>
+  </span>;
+}
+
+export function RoomStage({ people, uid, ownerId, connected, unavailable, media, controls }: {
+  people: Participant[]; uid: string; ownerId: string; connected: boolean; unavailable: boolean;
+  media?: (person: Participant) => ReactNode; controls?: ReactNode;
+}) {
+  return <section aria-label="Entorno de sala" className="room-stage min-w-0 self-start overflow-hidden rounded-2xl bg-slate-950 text-white">
+    <header className="flex flex-wrap items-center gap-3 bg-slate-900 px-5 py-4">
+      <h2 className="flex items-center gap-2 font-bold"><Video size={18} className="text-indigo-300" />Entorno de sala</h2>
+      <span role="status" className="text-xs text-slate-200">{unavailable ? 'Conexión interrumpida' : connected
+        ? `${people.length} ${people.length === 1 ? 'persona conectada' : 'personas conectadas'}` : 'Conectando…'}</span>
+    </header>
+    <ul className="room-tiles grid gap-3 p-4" data-many={people.length > 4} aria-label="Cuadrícula de participantes">
+      {people.map(person => <li key={person.uid} className="relative isolate aspect-video overflow-hidden rounded-xl border border-slate-700 bg-gradient-to-br from-slate-800 to-slate-950">
+        <div className="absolute inset-0 grid place-content-center">
+          <span aria-hidden="true" className="mx-auto grid size-14 place-items-center rounded-full border border-indigo-400 bg-indigo-600 font-bold">
+            {person.displayName.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
+          </span>
+          <span className="mt-1 text-center text-xs text-slate-300">{person.videoEnabled ? 'Cámara activa' : 'Cámara apagada'}</span>
+        </div>
+        {media?.(person)}
+        {person.uid === ownerId && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-slate-950/90 px-2 py-1 text-xs text-indigo-200">
+          <ShieldCheck size={12} /> Anfitrión
+        </span>}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-1 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent px-3 pb-2 pt-5">
+          <strong className="min-w-0 truncate text-sm">{person.displayName}{person.uid === uid && ' (tú)'}</strong>
+          <MediaBadges {...person} />
+        </div>
+      </li>)}
+    </ul>
+    {connected && people.length === 1 && <p className="px-5 pb-3 text-sm text-slate-300">Solo estás tú. Comparte el ID para invitar a alguien.</p>}
+    {controls}
+  </section>;
+}

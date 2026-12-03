@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, SearchX, ShieldCheck, Users } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
-import { watchRoom } from '../services/roomEvents';
+import { watchRoom, type Participant } from '../services/roomEvents';
+import { RoomStage } from '../components/RoomStage';
 import { RoomActions } from '../components/RoomActions';
 import { RoomChat } from '../components/RoomChat';
 import { useRoomChat } from '../hooks/useRoomChat';
@@ -36,7 +37,9 @@ function RoomView({ id }: { id: string }) {
   const [ownerId, setOwnerId] = useState('');
   const isHost = ownerId === firebaseUser?.uid;
   const [members, setMembers] = useState<string[]>([]);
+  const [profiles, setProfiles] = useState<Participant[]>([]);
   const [mobilePanel, setMobilePanel] = useState<'chat' | 'people'>('chat');
+  const [panelOpen, setPanelOpen] = useState(true);
   const [liveError, setLiveError] = useState(false);
   const [notice, setNotice] = useState('');
   const [loadState, setLoadState] = useState<LoadState>(isRoomId(id) ? 'loading' : 'not-found');
@@ -77,6 +80,7 @@ function RoomView({ id }: { id: string }) {
           },
           messageReceived: onMessage,
           membersChanged: setMembers,
+          profilesChanged: setProfiles,
           renamed: setName,
           // El evento bloquea la sala antes de que la API termine de borrar los mensajes.
           // Quien inició el DELETE espera su 204; los demás salen de inmediato.
@@ -105,6 +109,13 @@ function RoomView({ id }: { id: string }) {
     if (loadState !== 'ready') return;
     (createdRef.current ?? titleRef.current)?.focus();
   }, [loadState]); // El foco solo cambia al entrar, no al renombrar la sala.
+
+  const people = members.map(member => profiles.find(person => person.uid === member) ?? {
+    uid: member, displayName: member === uid ? fullName || 'Tú' : 'Participante',
+    username: member === uid ? profile?.username ?? '' : '', avatarUrl: null,
+    audioEnabled: false, videoEnabled: false,
+  });
+  const stage = <RoomStage people={people} uid={uid} ownerId={ownerId} connected={chat.connected} unavailable={liveError} />;
 
   const retry = () => {
     setLoadState('loading');
@@ -157,11 +168,7 @@ function RoomView({ id }: { id: string }) {
         Conservamos tu borrador. Podrás enviar mensajes al reconectar.
       </ErrorBanner>}
 
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <Link to="/panel" className={`${backLink} self-start`}>
-          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Salir de la sala</span>
-        </Link>
+      <div className="mb-3">
         <nav aria-label="Ruta de navegación" className="text-xs text-slate-600 min-w-0">
           <ol className="flex items-center gap-2">
             <li>
@@ -190,29 +197,25 @@ function RoomView({ id }: { id: string }) {
       )}
 
       <section aria-labelledby="room-title" className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 mb-6 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-wrap justify-between items-start gap-3 border-b border-slate-100 pb-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mb-2">
-              <span className="font-semibold text-indigo-700">Sala de estudio</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                Tu rol: <strong className="text-slate-900">{isHost ? 'Anfitrión' : 'Participante'}</strong>
-              </span>
+            <div className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-xs text-indigo-700 mb-2">
+              <ShieldCheck size={14} /><span><span className="sr-only">Tu rol: </span>{isHost ? 'Anfitrión' : 'Participante'}</span>
             </div>
             <h1 ref={titleRef} tabIndex={-1} id="room-title" className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
               {room.name}
             </h1>
-            <p className="text-sm text-slate-600 mt-1.5 [text-wrap:pretty]">
-              {isHost ? 'Eres el anfitrión de esta sala. Comparte el ID único con tus compañeros para que puedan unirse.' : 'Has entrado como participante.'}
-            </p>
           </div>
-
-          <div className="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 min-w-0">
-            <div className="min-w-0">
-              <span className="block text-xs font-medium text-slate-600">ID único de la sala</span>
-              <span className="font-mono text-sm sm:text-base font-bold text-slate-900 break-all select-all">{room.id}</span>
+          <Link to="/panel" className={backLink}><LogOut size={16} />Salir de la sala</Link>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <span className="text-xs font-medium text-slate-600">ID de la sala</span>
+              <span className="font-mono text-sm font-bold text-slate-900 break-all select-all">{room.id}</span>
             </div>
             <Button
+              variant="outline"
               onClick={() => void copy(room.id)}
               icon={<Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
               className="min-h-11 shrink-0"
@@ -221,59 +224,58 @@ function RoomView({ id }: { id: string }) {
               {copiedId === room.id ? 'Copiado' : 'Copiar ID'}
             </Button>
           </div>
-        </div>
-        {isHost && <div className="mt-4"><RoomActions room={room} inRoom
+        {isHost && <RoomActions room={room} inRoom
           onDeletingChange={(pending) => { deletingHere.current = pending; }}
           onRenamed={(value) => { setName(value); setNotice(`Nombre actualizado: «${value}».`); }}
-          onDeleted={() => leaveDeleted(true)} /></div>}
+          onDeleted={() => leaveDeleted(true)} />}
+        </div>
       </section>
 
-      <div role="group" aria-label="Vista de la sala" className="flex gap-2 mb-3 lg:hidden">
-        <Button variant={mobilePanel === 'chat' ? 'primary' : 'outline'} aria-controls="room-chat"
-          aria-pressed={mobilePanel === 'chat'} onClick={() => setMobilePanel('chat')}>Chat</Button>
-        <Button variant={mobilePanel === 'people' ? 'primary' : 'outline'} aria-controls="room-participants"
-          aria-pressed={mobilePanel === 'people'} onClick={() => setMobilePanel('people')}>Participantes</Button>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <RoomChat uid={uid} visibleOnMobile={mobilePanel === 'chat'} {...chat} />
-
-        <aside id="room-participants" aria-labelledby="room-people" className={`${mobilePanel === 'people' ? 'block' : 'hidden lg:block'} lg:col-span-4 space-y-6`}>
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
-            <h2 id="room-people" className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2 mb-4">
-              <Users className="w-4 h-4 text-indigo-600" aria-hidden="true" />
-              <span>En esta sala</span>
-            </h2>
-            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="flex items-center gap-3 min-w-0">
-                {profile?.avatarUrl ? (
-                  <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" className="w-10 h-10 rounded-full object-cover border border-slate-200 bg-white shrink-0" />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center shrink-0" aria-hidden="true">
-                    {profile?.firstName?.[0] ?? 'E'}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 break-words">{fullName} (tú)</p>
-                  <p className="text-xs text-slate-600 break-words">@{profile?.username} · {isHost ? 'Anfitrión' : 'Participante'}</p>
-                </div>
-              </div>
-              {isHost && <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" aria-hidden="true" />}
-            </div>
-            <div aria-live="polite" aria-relevant="all">
-              {!liveError && members.length > 0 && <>
-                <p className="text-xs text-slate-600 mt-3">{members.length} {members.length === 1 ? 'persona conectada' : 'personas conectadas'}</p>
-                <ul className="space-y-2 mt-2">
-                  {members.filter(uid => uid !== firebaseUser?.uid).map(uid => (
-                    <li key={uid} className="p-3 bg-slate-50 rounded-xl text-sm text-slate-700 break-all">
-                      <strong>{uid === ownerId ? 'Anfitrión' : 'Participante'}</strong> · {uid}
-                    </li>
-                  ))}
-                </ul>
-              </>}
-            </div>
+      <div className={`grid items-start gap-6 ${panelOpen ? 'lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]' : ''}`}>
+        <div className="min-w-0 rounded-2xl bg-slate-900">
+          {stage}
+          <button type="button" aria-expanded={panelOpen} aria-controls="room-panel" onClick={() => setPanelOpen(!panelOpen)}
+            className="mx-4 mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-slate-200 hover:bg-slate-800">
+            <PanelRight size={16} />{panelOpen ? 'Ocultar panel' : 'Mostrar panel'}
+          </button>
+        </div>
+        <aside id="room-panel" hidden={!panelOpen} className="min-w-0">
+          <div role="group" aria-label="Vista de la sala" className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1">
+            <button aria-pressed={mobilePanel === 'chat'} onClick={() => setMobilePanel('chat')} aria-controls="room-chat"
+              className="flex min-h-11 items-center justify-center gap-1 rounded-lg text-sm aria-pressed:bg-white aria-pressed:text-indigo-700">
+              <MessageSquare size={15} /> Chat
+            </button>
+            <button aria-pressed={mobilePanel === 'people'} onClick={() => setMobilePanel('people')} aria-controls="room-participants"
+              className="flex min-h-11 items-center justify-center gap-1 rounded-lg text-sm aria-pressed:bg-white aria-pressed:text-indigo-700">
+              <Users size={15} /> Participantes ({people.length})
+            </button>
           </div>
+          <RoomChat uid={uid} visibleOnMobile={mobilePanel === 'chat'} {...chat} />
+          <section id="room-participants" hidden={mobilePanel !== 'people'} className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="mb-4 flex items-center gap-2 font-bold"><Users size={18} className="text-indigo-600" />Participantes ({people.length})</h2>
+            <ul className="space-y-3">
+              {people.map(person => <li key={person.uid} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                {person.avatarUrl ? <img src={person.avatarUrl} alt="" className="size-10 rounded-full object-cover" /> :
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 font-bold text-indigo-800">{person.displayName[0]}</span>}
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person.displayName}</p>
+                  <p className="truncate text-xs text-slate-600">{person.username && `@${person.username}`}{person.uid === ownerId && ' · Anfitrión'}</p></div>
+                <ParticipantIcons {...person} />
+              </li>)}
+            </ul>
+          </section>
         </aside>
       </div>
     </div>
   );
+}
+
+function ParticipantIcons({ audioEnabled, videoEnabled }: Participant) {
+  const Microphone = audioEnabled ? Mic : MicOff;
+  const Camera = videoEnabled ? Video : VideoOff;
+  return <span className="flex shrink-0 gap-1">
+    <Microphone role="img" aria-label={audioEnabled ? 'Micrófono activo' : 'Micrófono apagado'}
+      className={`size-7 rounded-md border p-1 ${audioEnabled ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600'}`} />
+    <Camera role="img" aria-label={videoEnabled ? 'Cámara activa' : 'Cámara apagada'}
+      className={`size-7 rounded-md border p-1 ${videoEnabled ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600'}`} />
+  </span>;
 }
