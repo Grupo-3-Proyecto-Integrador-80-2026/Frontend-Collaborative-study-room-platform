@@ -5,12 +5,24 @@ import type { RoomCall, idleCall } from '../services/roomCall';
 export function CallMedia({ stream, local, camera, name }: {
   stream: MediaStream; local: boolean; camera: boolean; name: string;
 }) {
-  const ref = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const [blocked, setBlocked] = useState(false);
   const blockedRef = useRef(false);
+
+  // El vídeo solo muestra imagen: se mantiene silenciado y no condiciona el audio.
   useEffect(() => {
-    const video = ref.current!;
+    const video = videoRef.current!;
     video.srcObject = stream;
+    return () => { video.srcObject = null; };
+  }, [stream]);
+
+  // El audio remoto vive en su propio elemento, así arranca con el micrófono y
+  // no depende de que lleguen fotogramas de la cámara.
+  useEffect(() => {
+    if (local) return;
+    const audio = audioRef.current!;
+    audio.srcObject = stream;
     let active = true;
     const mark = (value: boolean) => {
       if (!active) return;
@@ -18,34 +30,38 @@ export function CallMedia({ stream, local, camera, name }: {
       setBlocked(value);
     };
     const start = () => {
-      // El audio remoto solo suena tras un gesto del receptor; si se bloquea,
-      // reintentamos en la primera interacción en vez de depender de la cámara.
-      void video.play().then(() => mark(false)).catch((error: DOMException) => mark(error.name === 'NotAllowedError'));
+      // El navegador exige un gesto del receptor para reproducir con sonido.
+      // Reintentamos en cada gesto y cuando la pista remota empieza a sonar.
+      void audio.play().then(() => mark(false)).catch((error: DOMException) => mark(error.name === 'NotAllowedError'));
     };
-    const retry = () => { if (blockedRef.current) start(); };
+    const retry = () => { if (audio.paused || blockedRef.current) start(); };
+    const onUnmute = () => start();
+    const tracks = stream.getAudioTracks();
+    for (const track of tracks) track.addEventListener('unmute', onUnmute);
     // Cualquier clic o tecla de la página desbloquea la reproducción con sonido.
     document.addEventListener('pointerdown', retry);
     document.addEventListener('keydown', retry);
-    // El navegador puede arrancar el elemento por su cuenta (por ejemplo, al
-    // recibir vídeo); en ese caso el aviso debe desaparecer igualmente.
     const onPlaying = () => mark(false);
-    video.addEventListener('playing', onPlaying);
+    audio.addEventListener('playing', onPlaying);
     start();
     return () => {
       active = false;
-      video.srcObject = null;
-      video.removeEventListener('playing', onPlaying);
+      audio.srcObject = null;
+      audio.removeEventListener('playing', onPlaying);
+      for (const track of tracks) track.removeEventListener('unmute', onUnmute);
       document.removeEventListener('pointerdown', retry);
       document.removeEventListener('keydown', retry);
     };
-  }, [stream]);
+  }, [stream, local]);
+
   return <>
-    <video ref={ref} muted={local} playsInline autoPlay aria-label={`Video de ${name}`}
+    <video ref={videoRef} muted playsInline autoPlay aria-label={`Video de ${name}`}
       className={`absolute inset-0 size-full object-cover ${camera ? '' : 'opacity-0'}`} />
+    {!local && <audio ref={audioRef} autoPlay aria-label={`Audio de ${name}`} />}
     {blocked && <button type="button"
       aria-label={local ? 'Reproducir vista previa' : `Pulsa para escuchar a ${name}`}
       className="absolute inset-0 z-10 grid place-items-center bg-slate-950/40 p-4"
-      onClick={() => void ref.current?.play().then(() => { blockedRef.current = false; setBlocked(false); }).catch(() => {})}>
+      onClick={() => void audioRef.current?.play().then(() => { blockedRef.current = false; setBlocked(false); }).catch(() => {})}>
       <span className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-lg">
         <Play size={16} aria-hidden="true" />{local ? 'Pulsa para ver tu vista previa' : 'Pulsa para escuchar'}
       </span>
