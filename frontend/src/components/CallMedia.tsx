@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Play, Video, VideoOff } from 'lucide-react';
+import { Mic, MicOff, Play, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import type { RoomCall, idleCall } from '../services/roomCall';
 
 export function CallMedia({ stream, local, camera, name }: {
@@ -9,6 +9,12 @@ export function CallMedia({ stream, local, camera, name }: {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [blocked, setBlocked] = useState(false);
   const blockedRef = useRef(false);
+  // Silenciar a otra persona solo afecta a quien escucha; su micrófono sigue igual para el resto.
+  const [silenced, setSilenced] = useState(false);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.muted = silenced;
+  }, [silenced]);
 
   // El vídeo solo muestra imagen: se mantiene silenciado y no condiciona el audio.
   useEffect(() => {
@@ -58,6 +64,11 @@ export function CallMedia({ stream, local, camera, name }: {
     <video ref={videoRef} muted playsInline autoPlay aria-label={`Video de ${name}`}
       className={`absolute inset-0 size-full object-cover ${camera ? '' : 'opacity-0'}`} />
     {!local && <audio ref={audioRef} autoPlay aria-label={`Audio de ${name}`} />}
+    {!local && <button type="button" aria-pressed={silenced} aria-label={`Silenciar a ${name}`}
+      title={silenced ? `Volver a escuchar a ${name}` : `Silenciar a ${name}`} onClick={() => setSilenced(value => !value)}
+      className={`absolute right-2 top-2 z-20 grid size-11 place-items-center rounded-xl border ${silenced ? 'border-amber-400 bg-amber-900 text-amber-100' : 'border-slate-500 bg-slate-950/80 text-white'}`}>
+      {silenced ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+    </button>}
     {blocked && <button type="button"
       aria-label={local ? 'Reproducir vista previa' : `Pulsa para escuchar a ${name}`}
       className="absolute inset-0 z-10 grid place-items-center bg-slate-950/40 p-4"
