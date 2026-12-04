@@ -66,10 +66,29 @@ it('no muestra el aviso si la reproducción arranca a la primera', async () => {
   render(<CallMedia stream={fakeStream()} local={false} camera={false} name="Ana QA" />);
 
   await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
-  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /pulsa para/i })).not.toBeInTheDocument();
 });
 
 it('no monta un elemento de audio para la vista previa local', () => {
   render(<CallMedia stream={fakeStream()} local camera={false} name="Ana QA" />);
   expect(screen.queryByLabelText('Audio de Ana QA')).not.toBeInTheDocument();
+});
+
+it('silencia y vuelve a escuchar a otra persona solo para quien escucha', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  const { container } = render(<CallMedia stream={fakeStream()} local={false} camera={false} name="Luis QA" />);
+  const audio = container.querySelector('audio')!;
+  const mute = screen.getByRole('button', { name: 'Silenciar a Luis QA' });
+  expect(mute).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(mute);
+  expect(mute).toHaveAttribute('aria-pressed', 'true');
+  expect(audio.muted).toBe(true);
+  fireEvent.click(mute);
+  expect(audio.muted).toBe(false);
+});
+
+it('no ofrece silenciar la vista previa propia', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  render(<CallMedia stream={fakeStream()} local camera={false} name="Yo" />);
+  expect(screen.queryByRole('button', { name: /silenciar/i })).not.toBeInTheDocument();
 });

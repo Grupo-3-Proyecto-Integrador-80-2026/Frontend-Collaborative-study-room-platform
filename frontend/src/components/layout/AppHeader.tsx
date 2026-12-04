@@ -80,7 +80,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ firebaseUser, profile, isL
             <>
               <Link
                 to="/perfil"
-                aria-label={`Ir a Mi perfil (${profile?.username ? `@${profile.username}` : fullName})`}
+                aria-label={`${fullName}${profile?.username ? ` @${profile.username}` : ''}, ir a Mi perfil`}
                 className={`flex items-center gap-2.5 px-2 py-1.5 min-h-11 rounded-xl border transition-colors ${
                   isProfile ? 'bg-indigo-50 border-indigo-200' : 'border-transparent hover:bg-slate-50 hover:border-slate-200'
                 }`}
