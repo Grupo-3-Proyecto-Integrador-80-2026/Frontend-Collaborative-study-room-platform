@@ -20,6 +20,7 @@ export function RoomActions({ room, inRoom, onRenamed, onDeleted, onDeletingChan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const cancel = useRef<HTMLButtonElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const groupId = useId();
   const mounted = useRef(false);
   useEffect(() => {
@@ -47,8 +48,14 @@ export function RoomActions({ room, inRoom, onRenamed, onDeleted, onDeletingChan
 
   const buttonStyle = 'min-h-11 px-3 rounded-xl inline-flex items-center gap-2 text-sm font-semibold';
   return (
-    <div className="relative">
-      {inRoom && <Button variant="outline" aria-expanded={expanded} aria-controls={groupId}
+    // Esc cierra el menú y devuelve el foco al botón que lo abrió.
+    <div className="relative" onKeyDown={e => {
+      // Con un diálogo abierto, Esc es del diálogo.
+      if (e.key !== 'Escape' || !inRoom || !expanded || action) return;
+      setExpanded(false);
+      toggle.current?.focus();
+    }}>
+      {inRoom && <Button ref={toggle} variant="outline" aria-expanded={expanded} aria-controls={groupId}
         icon={<EllipsisVertical size={16} />} onClick={() => setExpanded(!expanded)}>Acciones de la sala</Button>}
       <div id={groupId} hidden={inRoom && !expanded}>
         <div className={inRoom ? 'absolute sm:right-0 z-10 mt-1 rounded-xl bg-white shadow-lg border border-slate-200 p-2 grid w-48' : 'flex flex-wrap justify-end gap-2'}>
