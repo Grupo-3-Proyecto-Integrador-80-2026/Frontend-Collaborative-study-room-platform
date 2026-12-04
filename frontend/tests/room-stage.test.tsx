@@ -18,3 +18,29 @@ it('actualiza las tarjetas al entrar y salir sin inventar participantes ni dispo
     if (count > 1) expect(within(tiles[1]).getByText('Cámara activa')).toBeVisible();
   }
 });
+
+const person = (uid: string, displayName: string, audioEnabled = false, videoEnabled = false) =>
+  ({ uid, displayName, username: uid, avatarUrl: null, audioEnabled, videoEnabled });
+
+it('nombra cada recuadro con la persona y el estado de sus dispositivos', () => {
+  render(<RoomStage people={[person('a', 'Ana Ruiz', true, true), person('b', 'Luis Rey')]} uid="b" ownerId="a" connected unavailable={false} />);
+  const [ana, luis] = screen.getAllByRole('listitem');
+  expect(within(ana).getByText('Video de Ana Ruiz, anfitrión, micrófono activo, cámara activa')).toBeInTheDocument();
+  expect(within(luis).getByText('Video de Luis Rey (tú), micrófono apagado, cámara apagada')).toBeInTheDocument();
+});
+
+it('anuncia por nombre quién entra y quién sale, sin anunciar la lista inicial ni la reconexión', () => {
+  const ana = person('a', 'Ana Ruiz'), luis = person('b', 'Luis Rey'), luz = person('c', 'Luz Díaz');
+  const stage = (people: ReturnType<typeof person>[]) => <RoomStage people={people} uid="a" ownerId="a" connected unavailable={false} />;
+  const { rerender } = render(stage([]));
+  const live = () => screen.getAllByRole('status').find(node => node.getAttribute('aria-live') === 'polite')!;
+  rerender(stage([ana, luis]));
+  expect(live()).toHaveTextContent(/^$/);
+  rerender(stage([ana, luis, luz]));
+  expect(live()).toHaveTextContent('Luz Díaz entró a la sala.');
+  rerender(stage([ana, luz]));
+  expect(live()).toHaveTextContent('Luis Rey salió de la sala.');
+  rerender(stage([]));
+  rerender(stage([ana, luz]));
+  expect(live()).toHaveTextContent('Luis Rey salió de la sala.');
+});
