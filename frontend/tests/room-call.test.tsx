@@ -92,3 +92,26 @@ it('retiene ICE temprano hasta aplicar la oferta y emite una respuesta dirigida'
   peer.close();
   expect(order).toEqual(['oferta', 'ICE', 'respuesta', 'salida']);
 });
+
+it('recupera los dispositivos que estaban encendidos y lo avisa', async () => {
+  const before = fixture();
+  before.capture.mockResolvedValueOnce(device('audio').stream).mockResolvedValueOnce(device('video').stream);
+  await before.call.toggle('audio');
+  await before.call.toggle('video');
+  const kinds = before.call.activeDevices();
+  expect(kinds).toEqual(['audio', 'video']);
+  before.call.close();
+
+  const after = fixture();
+  after.capture.mockResolvedValueOnce(device('audio').stream).mockResolvedValueOnce(device('video').stream);
+  await after.call.resume(kinds);
+  expect(after.call.getSnapshot()).toMatchObject({ audio: true, video: true, notice: 'Se restableció la conexión y volvimos a activar el micrófono y la cámara.' });
+  expect(after.emit).toHaveBeenLastCalledWith('media:state', { roomId: 'room', audioEnabled: true, videoEnabled: true });
+});
+
+it('si al reconectar se niega la cámara, conserva el micrófono y explica cómo habilitarla', async () => {
+  const { call, capture } = fixture();
+  capture.mockResolvedValueOnce(device('audio').stream).mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
+  await call.resume(['audio', 'video']);
+  expect(call.getSnapshot()).toMatchObject({ audio: true, video: false, notice: expect.stringMatching(/bloqueó la cámara/) });
+});
