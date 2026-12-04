@@ -110,7 +110,7 @@ describe('Encabezado, pie y barra inferior', () => {
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/perfil');
     expect(within(footer).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
-    expect(within(screen.getByRole('banner')).getByRole('link', { name: /Ir a Mi perfil \(@ana_qa\)/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: /@ana_qa, ir a Mi perfil/ })).toBeInTheDocument();
   });
 
   it('el menú móvil se abre, anuncia su estado y se cierra con Esc', async () => {
