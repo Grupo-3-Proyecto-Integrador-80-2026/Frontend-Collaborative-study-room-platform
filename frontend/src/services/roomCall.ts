@@ -1,7 +1,7 @@
 import type { Socket } from 'socket.io-client';
 import { PeerMedia } from './peerMedia';
 
-type Medium = 'audio' | 'video';
+export type Medium = 'audio' | 'video';
 const device = { audio: 'el micrófono', video: 'la cámara' };
 
 function permissionHelp(kind: Medium, error: unknown) {
@@ -132,6 +132,24 @@ export class RoomCall {
       const busy = new Set(this.state.busy);
       busy.delete(kind);
       this.update({ busy });
+    }
+  }
+
+  /** Dispositivos encendidos, para recuperarlos si se corta la conexión. */
+  activeDevices(): Medium[] {
+    return (['audio', 'video'] as const).filter(kind => this.state[kind]);
+  }
+
+  /** Tras reconectar, vuelve a encender lo que estaba activo y lo avisa. */
+  async resume(kinds: Medium[]) {
+    let failed = false;
+    for (const kind of kinds) {
+      await this.toggle(kind);
+      if (!this.state[kind]) failed = true;
+    }
+    if (!failed && kinds.length) {
+      const names = kinds.map(kind => device[kind]).join(' y ');
+      this.update({ notice: `Se restableció la conexión y volvimos a activar ${names}.` });
     }
   }
 

@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client';
-import { RoomCall } from './roomCall';
+import { RoomCall, type Medium } from './roomCall';
 import type { User } from 'firebase/auth';
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type SendMessage } from './chat';
 
@@ -38,6 +38,8 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
     call = null;
     if (active) listeners.callChanged(null);
   };
+  // Lo que estaba encendido antes de un corte de red se recupera al volver a entrar.
+  let resume: Medium[] = [];
   let joinedBefore = false;
   let admitted = false;
   const members = new Set<string>();
@@ -92,6 +94,8 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
           listeners.callChanged(call);
           // Solo quien entra ofrece a los ya presentes; no hay ofertas cruzadas.
           for (const uid of members) if (uid !== user.uid) call.offer(uid);
+          if (resume.length) void call.resume(resume);
+          resume = [];
         }
       } else if (ack.code === 'ROOM_NOT_FOUND' || ack.code === 'INVALID_ROOM_ID') {
         if (joinedBefore) listeners.deleted();
@@ -142,6 +146,8 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   });
   socket.on('connect_error', listeners.unavailable);
   socket.on('disconnect', (reason) => {
+    // Al salir u ocultar la página se apagan los dispositivos a propósito; tras un corte, no.
+    resume = reason === 'io client disconnect' ? [] : call?.activeDevices() ?? resume;
     admitted = false;
     endCall();
     members.clear();
