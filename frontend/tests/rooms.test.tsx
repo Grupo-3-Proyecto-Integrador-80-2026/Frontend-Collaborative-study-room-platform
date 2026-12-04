@@ -263,6 +263,23 @@ describe('US-07 | gestión de salas', () => {
     expect(screen.getByText(`Sala «${older.name}» eliminada.`)).toBeInTheDocument();
   });
 
+  it('Esc cierra las acciones de la sala y devuelve el foco, sin quitarle Esc al diálogo', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(roomsApi, 'getById').mockResolvedValue({ success: true, room: older });
+    renderAt(`/salas/${older.id}`);
+    const toggle = await screen.findByRole('button', { name: 'Acciones de la sala' });
+    await user.click(toggle);
+    expect(screen.getByRole('button', { name: `Eliminar sala ${older.name}` })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: `Eliminar sala ${older.name}` }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('el invitado no tiene acciones, recibe el cambio de nombre y sale con aviso al borrarse la sala', async () => {
     const user = userEvent.setup();
     vi.spyOn(roomsApi, 'getById').mockResolvedValue({ success: true, room: { ...older, ownerId: 'host' } });
