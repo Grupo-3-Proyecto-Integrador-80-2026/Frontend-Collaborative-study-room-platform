@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import axe from 'axe-core';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CallMedia } from '../src/components/CallMedia';
+import { CallControls, CallMedia } from '../src/components/CallMedia';
+import { idleCall, type RoomCall } from '../src/services/roomCall';
 
 function fakeStream(audioTracks: MediaStreamTrack[] = []) {
   return { getAudioTracks: () => audioTracks } as unknown as MediaStream;
@@ -91,4 +94,38 @@ it('no ofrece silenciar la vista previa propia', () => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   render(<CallMedia stream={fakeStream()} local camera={false} name="Yo" />);
   expect(screen.queryByRole('button', { name: /silenciar/i })).not.toBeInTheDocument();
+});
+
+it('CallControls muestra botones accesibles del prototipo con aria-pressed y sin violaciones de axe', async () => {
+  const toggle = vi.fn().mockResolvedValue(undefined);
+  const call = { toggle } as unknown as RoomCall;
+  const { container, rerender } = render(
+    <MemoryRouter>
+      <main>
+        <CallControls call={call} state={{ ...idleCall, audio: false, video: true }} />
+      </main>
+    </MemoryRouter>
+  );
+
+  const mic = screen.getByRole('button', { name: /Silenciado/ });
+  const cam = screen.getByRole('button', { name: /Cámara/ });
+  expect(mic).toHaveAttribute('aria-pressed', 'false');
+  expect(cam).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('link', { name: 'Salir de la sala' })).toHaveAttribute('href', '/panel');
+
+  fireEvent.click(mic);
+  expect(toggle).toHaveBeenCalledWith('audio');
+
+  rerender(
+    <MemoryRouter>
+      <main>
+        <CallControls call={call} state={{ ...idleCall, busy: new Set(['video']), audio: true, video: true }} />
+      </main>
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('button', { name: /Cámara/ })).toBeDisabled();
+  expect(screen.getByRole('status')).toHaveTextContent('Esperando permiso del navegador');
+
+  const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+  expect(results.violations).toEqual([]);
 });

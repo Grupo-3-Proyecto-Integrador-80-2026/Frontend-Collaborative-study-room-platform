@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Play, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { LogOut, Mic, MicOff, Play, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import type { RoomCall, idleCall } from '../services/roomCall';
 
 export function CallMedia({ stream, local, camera, name }: {
@@ -36,15 +37,12 @@ export function CallMedia({ stream, local, camera, name }: {
       setBlocked(value);
     };
     const start = () => {
-      // El navegador exige un gesto del receptor para reproducir con sonido.
-      // Reintentamos en cada gesto y cuando la pista remota empieza a sonar.
       void audio.play().then(() => mark(false)).catch((error: DOMException) => mark(error.name === 'NotAllowedError'));
     };
     const retry = () => { if (audio.paused || blockedRef.current) start(); };
     const onUnmute = () => start();
     const tracks = stream.getAudioTracks();
     for (const track of tracks) track.addEventListener('unmute', onUnmute);
-    // Cualquier clic o tecla de la página desbloquea la reproducción con sonido.
     document.addEventListener('pointerdown', retry);
     document.addEventListener('keydown', retry);
     const onPlaying = () => mark(false);
@@ -81,22 +79,49 @@ export function CallMedia({ stream, local, camera, name }: {
 }
 
 export function CallControls({ call, state }: { call: RoomCall | null; state: typeof idleCall }) {
-  return <footer className="border-t border-slate-700 bg-slate-900 px-4 py-3 text-center">
+  return <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3.5 text-center">
     {call ? <>
-      <div className="flex justify-center gap-2">
-        {(['audio', 'video'] as const).map(kind => {
-          const active = state[kind];
-          const label = kind === 'audio' ? 'micrófono' : 'cámara';
-          const Icon = kind === 'audio' ? (active ? Mic : MicOff) : (active ? Video : VideoOff);
-          const action = `${active ? 'Apagar' : 'Activar'} ${label}`;
-          return <button key={kind} type="button" title={action} aria-label={action} aria-pressed={active}
-            disabled={state.busy.has(kind)} onClick={() => void call.toggle(kind)}
-            className={`grid size-11 place-items-center rounded-xl border border-slate-500 disabled:opacity-60 ${active ? kind === 'audio' ? 'bg-emerald-700' : 'bg-indigo-600' : 'bg-slate-800'}`}>
-            <Icon size={18} />
-          </button>;
-        })}
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <button type="button" aria-pressed={state.audio}
+          aria-label={state.audio ? 'Micrófono activo, pulsar para silenciar' : 'Silenciado, pulsar para activar micrófono'}
+          disabled={state.busy.has('audio')} onClick={() => void call.toggle('audio')}
+          className={`min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+            state.audio
+              ? 'border-emerald-500 bg-emerald-700 hover:bg-emerald-800'
+              : 'border-rose-500 bg-rose-700 hover:bg-rose-800'
+          }`}>
+          {state.audio ? <Mic size={18} aria-hidden="true" /> : <MicOff size={18} aria-hidden="true" />}
+          <span>{state.audio ? 'Micrófono' : 'Silenciado'}</span>
+        </button>
+
+        <button type="button" aria-pressed={state.video}
+          aria-label={state.video ? 'Cámara activa, pulsar para apagar' : 'Cámara apagada, pulsar para activar'}
+          disabled={state.busy.has('video')} onClick={() => void call.toggle('video')}
+          className={`min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+            state.video
+              ? 'border-indigo-400 bg-indigo-600 hover:bg-indigo-700'
+              : 'border-slate-500 bg-slate-800 hover:bg-slate-700'
+          }`}>
+          {state.video ? <Video size={18} aria-hidden="true" /> : <VideoOff size={18} aria-hidden="true" />}
+          <span>{state.video ? 'Cámara' : 'Cámara apagada'}</span>
+        </button>
+
+        <Link to="/panel"
+          className="min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white transition-colors">
+          <LogOut size={18} aria-hidden="true" />
+          <span>Salir de la sala</span>
+        </Link>
       </div>
-      <p role="status" className="mt-1 text-sm text-slate-200">{state.busy.size ? 'Esperando permiso del navegador…' : state.notice}</p>
-    </> : <p className="text-sm text-slate-200">La videollamada no está disponible en esta conexión o navegador. Puedes seguir en el chat.</p>}
+      <p role="status" className="mt-2 min-h-5 text-sm text-slate-200">{state.busy.size ? 'Esperando permiso del navegador…' : state.notice}</p>
+    </> : (
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <p className="text-sm text-slate-200">La videollamada no está disponible en esta conexión o navegador. Puedes seguir en el chat.</p>
+        <Link to="/panel"
+          className="min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white transition-colors">
+          <LogOut size={18} aria-hidden="true" />
+          <span>Salir de la sala</span>
+        </Link>
+      </div>
+    )}
   </footer>;
 }
