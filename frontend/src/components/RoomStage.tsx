@@ -180,13 +180,13 @@ export function RoomStage({
       </div>
     )}
 
-    <ul className="room-tiles grid gap-3 p-4" data-many={people.length > 4} aria-label="Cuadrícula de participantes">
+    <ul className="room-tiles grid gap-3 p-4" data-many={people.length > 4} data-has-presenter={Boolean(presenter) || undefined} aria-label="Cuadrícula de participantes">
       {orderedPeople.map(person => {
         const presenting = person.uid === presenterUid || Boolean(person.screenSharing);
         return (
           <li key={person.uid} data-presenter={presenting || undefined}
             className={`relative isolate aspect-video overflow-hidden rounded-xl border bg-gradient-to-br from-slate-800 to-slate-950 ${
-              presenting ? 'border-indigo-400 max-h-[60vh] w-full' : person.audioEnabled ? 'border-emerald-500' : 'border-slate-700'
+              presenting ? 'border-indigo-400 max-h-[65vh] w-full' : person.audioEnabled ? 'border-emerald-500' : 'border-slate-700'
             }`}>
             <p className="sr-only">{describeTile(person, person.uid === uid, person.uid === ownerId, presenting)}</p>
             <div aria-hidden="true" className="absolute inset-0 grid place-content-center">

@@ -210,7 +210,7 @@ function RoomView({ id }: { id: string }) {
         Conservamos tu borrador. Podrás enviar mensajes al reconectar.
       </ErrorBanner>}
 
-      <div className="mb-3">
+      <div className="mb-2">
         <nav aria-label="Ruta de navegación" className="text-xs text-slate-600 min-w-0">
           <ol className="flex items-center gap-2">
             <li>
@@ -238,7 +238,7 @@ function RoomView({ id }: { id: string }) {
         </div>
       )}
 
-      <section aria-labelledby="room-title" className="bg-white rounded-2xl border border-slate-200 px-5 py-4 mb-5 shadow-sm">
+      <section aria-labelledby="room-title" className="bg-white rounded-2xl border border-slate-200 px-4 py-3 mb-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <div className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 shrink-0">
@@ -284,7 +284,7 @@ function RoomView({ id }: { id: string }) {
         </div>
       </section>
 
-      <div className={`grid items-start gap-6 ${panelOpen ? 'lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]' : ''}`}>
+      <div className={`grid items-start gap-4 lg:gap-5 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
         <div className="min-w-0 rounded-2xl bg-slate-900">
           {stage}
         </div>
