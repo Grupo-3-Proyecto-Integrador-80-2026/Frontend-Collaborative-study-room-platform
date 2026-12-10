@@ -3,20 +3,27 @@
 @tailwind utilities;
 
 .room-stage { container-type: inline-size; }
-.room-tiles { grid-template-columns: minmax(0, 1fr); }
+.room-tiles {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: min(100%, calc((100dvh - 13.5rem) * 16 / 9));
+}
 .room-tiles > li[data-presenter="true"] {
   grid-column: 1 / -1;
 }
 @container (min-width: 32rem) {
-  .room-tiles:has(> li:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-tiles:has(> li:nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .room-tiles[data-has-presenter="true"] {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    max-width: 100%;
+  }
 }
 @container (min-width: 48rem) {
-  .room-tiles[data-many="true"]:has(> li:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-@container (min-width: 32rem) {
-  .room-tiles:has(> li:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .room-tiles[data-has-presenter="true"] { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+  .room-tiles[data-many="true"]:has(> li:nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: min(100%, calc((100dvh - 13.5rem) * 8 / 3));
+  }
 }
 
 @layer base {

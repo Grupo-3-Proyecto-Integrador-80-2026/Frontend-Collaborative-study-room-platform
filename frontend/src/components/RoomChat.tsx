@@ -40,14 +40,19 @@ export function RoomChat({ messages, liveCount, latestLive, history, uid, visibl
   }, [messages, readCount, visibleOnMobile]);
 
   return (
-    <section id="room-chat" hidden={!visibleOnMobile} aria-labelledby="room-chat-title" className="min-w-0 self-start bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-      <header className="px-5 py-4 flex justify-between gap-3 border-b border-slate-200">
-        <h2 id="room-chat-title" className="flex items-center gap-2 font-bold text-slate-900">
-          <MessageSquare size={18} className="text-indigo-600" aria-hidden="true" />Chat
+    <section
+      id="room-chat"
+      hidden={!visibleOnMobile}
+      aria-labelledby="room-chat-title"
+      className={`min-w-0 flex-1 min-h-0 bg-white ${visibleOnMobile ? 'flex flex-col' : 'hidden'}`}
+    >
+      <header className="px-4 py-3 flex justify-between items-center gap-3 border-b border-slate-100 shrink-0">
+        <h2 id="room-chat-title" className="flex items-center gap-2 text-sm font-bold text-slate-900">
+          <MessageSquare size={17} className="text-indigo-600" aria-hidden="true" />Chat grupal
         </h2>
-        <span className="text-sm text-slate-600">{messages.length} {messages.length === 1 ? 'mensaje' : 'mensajes'}</span>
+        <span className="text-xs text-slate-600">{messages.length} {messages.length === 1 ? 'mensaje' : 'mensajes'}</span>
       </header>
-      <div className="px-4 py-2 text-center text-sm text-slate-700">
+      <div className="px-4 py-2 text-center text-sm text-slate-700 shrink-0">
         {history.phase === 'loading' ? <p role="status" className="inline-flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin text-indigo-600" aria-hidden="true" />Cargando mensajes…</p>
           : history.phase === 'error' ? <div className="rounded-xl bg-rose-50 p-2">
             <p role="alert">No pudimos cargar los mensajes. Revisa tu conexión.</p>
@@ -75,7 +80,7 @@ export function RoomChat({ messages, liveCount, latestLive, history, uid, visibl
           const atEnd = scrollHeight - scrollTop - clientHeight <= 16;
           setReadCount(previous => atEnd ? null : previous ?? liveCount);
         }}
-        className="relative h-[48dvh] lg:h-[clamp(420px,54dvh,640px)] overflow-y-auto [overflow-anchor:none] overscroll-contain p-4 sm:p-5 bg-slate-50">
+        className="relative h-[48dvh] lg:h-auto lg:flex-1 lg:min-h-0 overflow-y-auto [overflow-anchor:none] overscroll-contain p-4 bg-slate-50/70">
         {!messages.length && history.phase === 'ready' && <p className="text-center text-sm text-slate-600 py-8">Aún no hay mensajes en esta sala. Escribe el primero para empezar la conversación.</p>}
         <ul className="space-y-3.5">
           {messages.map((message, index) => {
@@ -101,11 +106,11 @@ export function RoomChat({ messages, liveCount, latestLive, history, uid, visibl
           })}
         </ul>
       </div>
-      {unread > 0 && <div className="flex justify-center py-1">
+      {unread > 0 && <div className="flex justify-center py-1 shrink-0 bg-slate-50/70">
         <Button onClick={() => { viewport.current?.focus({ preventScroll: true }); setReadCount(null); }}
           icon={<ArrowDown size={16} aria-hidden="true" />}>Mensajes nuevos ({unread})</Button>
       </div>}
-      <form className="p-3 sm:p-5 border-t border-slate-200" onSubmit={e => { e.preventDefault(); submit(); }}>
+      <form className="p-3 sm:p-4 border-t border-slate-200 shrink-0 bg-white" onSubmit={e => { e.preventDefault(); submit(); }}>
         <div className="flex items-end gap-2">
           <label htmlFor="chat-draft" className="sr-only">Escribe un mensaje</label>
           <textarea id="chat-draft" rows={1} maxLength={MAX_MESSAGE_LENGTH} value={draft} onChange={e => setDraft(e.target.value)}
