@@ -134,7 +134,7 @@ export function RoomStage({
       )}
     </header>
 
-    <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 sm:px-6 py-2 overflow-y-auto">
+    <div className="flex-1 min-h-0 flex flex-col items-center px-4 sm:px-6 py-2 overflow-y-auto">
       {permissionDenied && (
         <div role="alert" className="mb-4 w-full max-w-xl rounded-2xl border border-amber-500/60 bg-slate-900/95 p-6 text-center shadow-lg">
           <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-amber-500/40 bg-amber-950 text-amber-300" aria-hidden="true">
@@ -183,7 +183,8 @@ export function RoomStage({
       )}
 
       <ul
-        className="room-tiles w-full mx-auto grid gap-3"
+        className="room-tiles w-full mx-auto my-auto grid gap-3"
+        data-single={people.length === 1 && !presenter ? 'true' : undefined}
         data-many={people.length > 4}
         data-has-presenter={Boolean(presenter) || undefined}
         aria-label="Cuadrícula de participantes"
@@ -197,7 +198,9 @@ export function RoomStage({
               }`}>
               <p className="sr-only">{describeTile(person, person.uid === uid, person.uid === ownerId, presenting)}</p>
               <div aria-hidden="true" className="absolute inset-0 grid place-content-center">
-                <span aria-hidden="true" className="mx-auto grid size-14 place-items-center rounded-full border border-indigo-400 bg-indigo-600 font-bold">
+                <span aria-hidden="true" className={`mx-auto grid place-items-center rounded-full border border-indigo-400 bg-indigo-600 font-bold ${
+                  people.length <= 2 ? 'size-16 sm:size-20 text-lg sm:text-xl' : 'size-14'
+                }`}>
                   {person.displayName.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
                 </span>
                 <span className="mt-1 text-center text-xs text-slate-300">
@@ -225,7 +228,11 @@ export function RoomStage({
           );
         })}
       </ul>
-      {connected && people.length === 1 && <p className="mt-3 text-sm text-slate-300 text-center">Solo estás tú. Comparte el ID para invitar a alguien.</p>}
+      {connected && people.length === 1 && (
+        <p className="mt-3 mb-1 text-sm text-slate-300 text-center shrink-0">
+          Solo estás tú. Comparte el ID para invitar a alguien.
+        </p>
+      )}
     </div>
 
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true"><span key={notice.id}>{notice.text}</span></p>
