@@ -44,3 +44,23 @@ it('anuncia por nombre quién entra y quién sale, sin anunciar la lista inicial
   rerender(stage([ana, luz]));
   expect(live()).toHaveTextContent('Luis Rey salió de la sala.');
 });
+
+it('muestra desde el inicio el estado silenciado al entrar tarde y anuncia cambios remotos sin anunciar los propios', () => {
+  const ana = person('a', 'Ana Ruiz', true, true);
+  const luis = person('b', 'Luis Rey', false, false);
+  const stage = (people: ReturnType<typeof person>[]) => <RoomStage people={people} uid="a" ownerId="a" connected unavailable={false} />;
+  const { rerender } = render(stage([ana, luis]));
+
+  const [, luisTile] = screen.getAllByRole('listitem');
+  expect(within(luisTile).getByText('Mic off')).toBeVisible();
+  expect(within(luisTile).getByText('Sin cám')).toBeVisible();
+
+  const mediaLive = () => screen.getAllByRole('status').filter(node => node.getAttribute('aria-live') === 'polite')[1]!;
+  expect(mediaLive()).toHaveTextContent(/^$/);
+
+  rerender(stage([{ ...ana, audioEnabled: false }, { ...luis, audioEnabled: true, videoEnabled: true }]));
+  expect(mediaLive()).toHaveTextContent('Luis Rey activó su micrófono. Luis Rey activó su cámara.');
+
+  rerender(stage([{ ...ana, audioEnabled: false }, { ...luis, audioEnabled: false, videoEnabled: false }]));
+  expect(mediaLive()).toHaveTextContent('Luis Rey silenció su micrófono. Luis Rey apagó su cámara.');
+});

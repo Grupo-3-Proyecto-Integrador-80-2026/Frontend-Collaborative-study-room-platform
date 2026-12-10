@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, MessageSquare, Mic, MicOff, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
@@ -206,38 +206,49 @@ function RoomView({ id }: { id: string }) {
         </div>
       )}
 
-      <section aria-labelledby="room-title" className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 mb-6 shadow-sm">
-        <div className="flex flex-wrap justify-between items-start gap-3 border-b border-slate-100 pb-4">
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-xs text-indigo-700 mb-2">
-              <ShieldCheck size={14} /><span><span className="sr-only">Tu rol: </span>{isHost ? 'Anfitrión' : 'Participante'}</span>
+      <section aria-labelledby="room-title" className="bg-white rounded-2xl border border-slate-200 px-5 py-4 mb-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 shrink-0">
+              <ShieldCheck size={14} aria-hidden="true" />
+              <span><span className="sr-only">Tu rol: </span>{isHost ? 'Anfitrión' : 'Participante'}</span>
             </div>
-            <h1 ref={titleRef} tabIndex={-1} id="room-title" className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
+            <h1 ref={titleRef} tabIndex={-1} id="room-title" className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
               {room.name}
             </h1>
-          </div>
-          <Link to="/panel" className={backLink}><LogOut size={16} />Salir de la sala</Link>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <span className="text-xs font-medium text-slate-600">ID de la sala</span>
-              <span className="font-mono text-sm font-bold text-slate-900 break-all select-all">{room.id}</span>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+              <span className="sr-only">ID de la sala</span>
+              <span className="font-mono text-xs font-bold text-slate-800 break-all select-all">{room.id}</span>
             </div>
             <Button
               variant="outline"
               onClick={() => void copy(room.id)}
               icon={<Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
-              className="min-h-11 shrink-0"
+              className="min-h-11 px-3 py-1.5 shrink-0"
               aria-label={`Copiar ID de la sala ${room.name}`}
             >
               {copiedId === room.id ? 'Copiado' : 'Copiar ID'}
             </Button>
           </div>
-        {isHost && <RoomActions room={room} inRoom
-          onDeletingChange={(pending) => { deletingHere.current = pending; }}
-          onRenamed={(value) => { setName(value); setNotice(`Nombre actualizado: «${value}».`); }}
-          onDeleted={() => leaveDeleted(true)} />}
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isHost && (
+              <RoomActions room={room} inRoom
+                onDeletingChange={(pending) => { deletingHere.current = pending; }}
+                onRenamed={(value) => { setName(value); setNotice(`Nombre actualizado: «${value}».`); }}
+                onDeleted={() => leaveDeleted(true)} />
+            )}
+            <Button
+              variant="outline"
+              aria-expanded={panelOpen}
+              aria-controls="room-panel"
+              onClick={() => setPanelOpen(!panelOpen)}
+              icon={<PanelRight size={16} aria-hidden="true" />}
+              className="min-h-11 px-3.5 py-2 shrink-0"
+            >
+              {panelOpen ? 'Ocultar panel' : 'Mostrar panel'}
+            </Button>
+          </div>
         </div>
       </section>
 
