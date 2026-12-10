@@ -10,6 +10,7 @@ export interface Participant {
   avatarUrl: string | null;
   audioEnabled: boolean;
   videoEnabled: boolean;
+  screenSharing?: boolean;
 }
 
 interface RoomListeners {
@@ -18,6 +19,7 @@ interface RoomListeners {
   membersChanged(members: string[]): void;
   profilesChanged(profiles: Participant[]): void;
   callChanged(call: RoomCall | null): void;
+  presenterChanged?(presenterUid: string | null): void;
   renamed(name: string): void;
   deleted(): void;
   missing(): void;
@@ -42,9 +44,21 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   let resume: Medium[] = [];
   let joinedBefore = false;
   let admitted = false;
+  let presenterUid: string | null = null;
   const members = new Set<string>();
   const profiles = new Map<string, Participant>();
   const publishProfiles = () => listeners.profilesChanged([...profiles.values()]);
+  const publishPresenter = (next: string | null) => {
+    presenterUid = next;
+    for (const [id, profile] of profiles) {
+      const sharing = id === next;
+      if (Boolean(profile.screenSharing) !== sharing) {
+        profiles.set(id, { ...profile, screenSharing: sharing });
+      }
+    }
+    publishProfiles();
+    listeners.presenterChanged?.(next);
+  };
   const socket = io(url, {
     autoConnect: false,
     auth: (done) => {
@@ -80,17 +94,37 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
         for (const uid of ack.members) members.add(uid);
         profiles.clear();
         for (const profile of ack.participants ?? []) profiles.set(profile.uid, profile);
-        publishProfiles();
+        publishPresenter(typeof ack.presenterUid === 'string' ? ack.presenterUid : null);
         listeners.membersChanged([...members]);
         joinedBefore = true;
         admitted = true;
         listeners.joined(send);
         if (Array.isArray(ack.iceServers) && typeof RTCPeerConnection !== 'undefined' && typeof MediaStream !== 'undefined') {
-          call = new RoomCall(socket, roomId, user.uid, ack.iceServers, (audioEnabled, videoEnabled) => {
-            const me = profiles.get(user.uid);
-            if (me) profiles.set(user.uid, { ...me, audioEnabled, videoEnabled });
-            publishProfiles();
-          });
+          call = new RoomCall(
+            socket,
+            roomId,
+            user.uid,
+            ack.iceServers,
+            (audioEnabled, videoEnabled, screenSharing) => {
+              const me = profiles.get(user.uid);
+              if (me) {
+                profiles.set(user.uid, {
+                  ...me,
+                  audioEnabled,
+                  videoEnabled,
+                  ...(screenSharing !== undefined && { screenSharing }),
+                });
+              }
+              if (screenSharing !== undefined) {
+                if (screenSharing) publishPresenter(user.uid);
+                else if (presenterUid === user.uid) publishPresenter(null);
+                else publishProfiles();
+              } else {
+                publishProfiles();
+              }
+            },
+            (uid) => profiles.get(uid)?.displayName
+          );
           listeners.callChanged(call);
           // Solo quien entra ofrece a los ya presentes; no hay ofertas cruzadas.
           for (const uid of members) if (uid !== user.uid) call.offer(uid);
@@ -117,7 +151,8 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
     members.delete(uid);
     call?.leave(uid);
     profiles.delete(uid);
-    publishProfiles();
+    if (presenterUid === uid) publishPresenter(null);
+    else publishProfiles();
     listeners.membersChanged([...members]);
   });
   socket.on('media:updated', ({ roomId: id, uid, audioEnabled, videoEnabled }) => {
@@ -125,6 +160,21 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
     if (id !== roomId || !profile) return;
     profiles.set(uid, { ...profile, audioEnabled, videoEnabled });
     publishProfiles();
+  });
+  socket.on('screen:started', ({ roomId: id, uid }) => {
+    if (id !== roomId || typeof uid !== 'string') return;
+    publishPresenter(uid);
+  });
+  socket.on('screen:stopped', ({ roomId: id, uid }) => {
+    if (id !== roomId) return;
+    if (presenterUid === uid || typeof uid !== 'string') publishPresenter(null);
+    else {
+      const profile = profiles.get(uid);
+      if (profile) {
+        profiles.set(uid, { ...profile, screenSharing: false });
+        publishProfiles();
+      }
+    }
   });
   socket.on('room:updated', (data) => {
     if (data?.roomId === roomId && typeof data.name === 'string') listeners.renamed(data.name);
@@ -140,6 +190,8 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   socket.on('room:deleted', (data) => {
     if (data?.roomId === roomId) {
       admitted = false;
+      presenterUid = null;
+      listeners.presenterChanged?.(null);
       endCall();
       listeners.deleted();
     }
@@ -149,11 +201,13 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
     // Al salir u ocultar la página se apagan los dispositivos a propósito; tras un corte, no.
     resume = reason === 'io client disconnect' ? [] : call?.activeDevices() ?? resume;
     admitted = false;
+    presenterUid = null;
     endCall();
     members.clear();
     profiles.clear();
     listeners.membersChanged([]);
     publishProfiles();
+    listeners.presenterChanged?.(null);
     listeners.unavailable();
     // El servidor cierra la conexión cuando vence el token.
     if (reason === 'io server disconnect') socket.connect();

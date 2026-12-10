@@ -64,3 +64,21 @@ it('muestra desde el inicio el estado silenciado al entrar tarde y anuncia cambi
   rerender(stage([{ ...ana, audioEnabled: false }, { ...luis, audioEnabled: false, videoEnabled: false }]));
   expect(mediaLive()).toHaveTextContent('Luis Rey silenció su micrófono. Luis Rey apagó su cámara.');
 });
+
+it('destaca al presentador en primer lugar y anuncia inicio y fin de presentación', () => {
+  const ana = person('a', 'Ana Ruiz', true, false);
+  const luis = person('b', 'Luis Rey', true, true);
+  const { rerender } = render(<RoomStage people={[ana, luis]} uid="a" ownerId="a" presenterUid={null} connected unavailable={false} />);
+  rerender(<RoomStage people={[ana, luis]} uid="a" ownerId="a" presenterUid="b" connected unavailable={false} />);
+
+  const tiles = screen.getAllByRole('listitem');
+  expect(tiles[0]).toHaveAttribute('data-presenter', 'true');
+  expect(within(tiles[0]).getByText('Luis Rey')).toBeInTheDocument();
+  expect(screen.getByText('Luis Rey está presentando')).toBeInTheDocument();
+
+  const presenterLive = screen.getAllByRole('status').filter(n => n.getAttribute('aria-live') === 'polite')[2]!;
+  expect(presenterLive).toHaveTextContent('Luis Rey está presentando su pantalla.');
+
+  rerender(<RoomStage people={[ana, luis]} uid="a" ownerId="a" presenterUid={null} connected unavailable={false} />);
+  expect(presenterLive).toHaveTextContent('Luis Rey dejó de presentar su pantalla.');
+});

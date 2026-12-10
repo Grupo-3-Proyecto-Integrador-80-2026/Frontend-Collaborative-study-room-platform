@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LogOut, Mic, MicOff, Play, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { LogOut, Mic, MicOff, MonitorOff, MonitorUp, Play, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import type { RoomCall, idleCall } from '../services/roomCall';
 
-export function CallMedia({ stream, local, camera, name }: {
-  stream: MediaStream; local: boolean; camera: boolean; name: string;
+export function CallMedia({ stream, local, camera, sharing = false, name }: {
+  stream: MediaStream; local: boolean; camera: boolean; sharing?: boolean; name: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -58,9 +58,12 @@ export function CallMedia({ stream, local, camera, name }: {
     };
   }, [stream, local]);
 
+  const showVideo = camera || sharing;
+
   return <>
-    <video ref={videoRef} muted playsInline autoPlay aria-label={`Video de ${name}`}
-      className={`absolute inset-0 size-full object-cover ${camera ? '' : 'opacity-0'}`} />
+    <video ref={videoRef} muted playsInline autoPlay
+      aria-label={sharing ? `Pantalla compartida de ${name}` : `Video de ${name}`}
+      className={`absolute inset-0 size-full ${sharing ? 'object-contain bg-slate-950' : 'object-cover'} ${showVideo ? '' : 'opacity-0'}`} />
     {!local && <audio ref={audioRef} autoPlay aria-label={`Audio de ${name}`} />}
     {!local && <button type="button" aria-pressed={silenced} aria-label={`Silenciar a ${name}`}
       title={silenced ? `Volver a escuchar a ${name}` : `Silenciar a ${name}`} onClick={() => setSilenced(value => !value)}
@@ -78,7 +81,26 @@ export function CallMedia({ stream, local, camera, name }: {
   </>;
 }
 
-export function CallControls({ call, state }: { call: RoomCall | null; state: typeof idleCall }) {
+export function CallControls({ call, state, uid, presenterUid, presenterName }: {
+  call: RoomCall | null;
+  state: typeof idleCall;
+  uid?: string;
+  presenterUid?: string | null;
+  presenterName?: string;
+}) {
+  const supported = call?.canShareScreen ?? false;
+  const blockedByOther = Boolean(presenterUid && !state.screen);
+  const shareDisabled = !supported || blockedByOther || state.busy.has('screen');
+
+  let shareExplanation = '';
+  if (call && !supported) {
+    shareExplanation = 'Tu navegador o dispositivo no permite compartir pantalla.';
+  } else if (blockedByOther) {
+    shareExplanation = presenterUid === uid
+      ? 'Ya estás presentando tu pantalla desde otra pestaña.'
+      : `${presenterName || 'Otro participante'} ya está presentando su pantalla.`;
+  }
+
   return <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3.5 text-center">
     {call ? <>
       <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -106,13 +128,33 @@ export function CallControls({ call, state }: { call: RoomCall | null; state: ty
           <span>{state.video ? 'Cámara' : 'Cámara apagada'}</span>
         </button>
 
+        <button type="button" aria-pressed={state.screen} disabled={shareDisabled}
+          aria-describedby={shareExplanation ? 'screen-share-help' : undefined}
+          onClick={() => void call.toggleScreen()}
+          className={`min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+            state.screen
+              ? 'border-amber-400 bg-amber-700 hover:bg-amber-800'
+              : 'border-slate-500 bg-slate-800 hover:bg-slate-700'
+          }`}>
+          {state.screen ? <MonitorOff size={18} aria-hidden="true" /> : <MonitorUp size={18} aria-hidden="true" />}
+          <span>{state.screen ? 'Dejar de compartir' : 'Compartir pantalla'}</span>
+        </button>
+
         <Link to="/panel"
           className="min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white transition-colors">
           <LogOut size={18} aria-hidden="true" />
           <span>Salir de la sala</span>
         </Link>
       </div>
-      <p role="status" className="mt-2 min-h-5 text-sm text-slate-200">{state.busy.size ? 'Esperando permiso del navegador…' : state.notice}</p>
+
+      {shareExplanation && (
+        <p id="screen-share-help" className="mt-2 text-xs text-slate-300">
+          {shareExplanation}
+        </p>
+      )}
+      <p role="status" className="mt-1.5 min-h-5 text-sm text-slate-200">
+        {state.busy.size ? 'Esperando permiso del navegador…' : state.notice}
+      </p>
     </> : (
       <div className="flex flex-wrap items-center justify-center gap-3">
         <p className="text-sm text-slate-200">La videollamada no está disponible en esta conexión o navegador. Puedes seguir en el chat.</p>

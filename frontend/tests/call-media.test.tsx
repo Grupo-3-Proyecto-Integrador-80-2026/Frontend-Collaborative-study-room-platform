@@ -129,3 +129,36 @@ it('CallControls muestra botones accesibles del prototipo con aria-pressed y sin
   const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
   expect(results.violations).toEqual([]);
 });
+
+it('CallMedia muestra la pantalla compartida aunque la cámara esté apagada', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  render(<CallMedia stream={fakeStream()} local={false} camera={false} sharing name="Ana Ruiz" />);
+  const video = screen.getByLabelText('Pantalla compartida de Ana Ruiz');
+  expect(video.className).not.toContain('opacity-0');
+  expect(video.className).toContain('object-contain');
+});
+
+it('CallControls deshabilita compartir pantalla con explicación si no hay soporte o alguien más presenta', () => {
+  const call = { canShareScreen: false, toggle: vi.fn(), toggleScreen: vi.fn() } as unknown as RoomCall;
+  const { rerender } = render(
+    <MemoryRouter>
+      <main>
+        <CallControls call={call} state={idleCall} uid="ana" presenterUid={null} />
+      </main>
+    </MemoryRouter>
+  );
+  const btn = screen.getByRole('button', { name: 'Compartir pantalla' });
+  expect(btn).toBeDisabled();
+  expect(btn).toHaveAccessibleDescription('Tu navegador o dispositivo no permite compartir pantalla.');
+
+  const supportedCall = { canShareScreen: true, toggle: vi.fn(), toggleScreen: vi.fn() } as unknown as RoomCall;
+  rerender(
+    <MemoryRouter>
+      <main>
+        <CallControls call={supportedCall} state={idleCall} uid="ana" presenterUid="luis" presenterName="Luis Díaz" />
+      </main>
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('button', { name: 'Compartir pantalla' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Compartir pantalla' })).toHaveAccessibleDescription('Luis Díaz ya está presentando su pantalla.');
+});

@@ -2,6 +2,8 @@ import type { Socket } from 'socket.io-client';
 import { PeerMedia } from './peerMedia';
 
 export type Medium = 'audio' | 'video';
+export type ControlMedium = Medium | 'screen';
+
 const device = { audio: 'el micrófono', video: 'la cámara' };
 
 function permissionHelp(kind: Medium, error: unknown) {
@@ -13,8 +15,22 @@ function permissionHelp(kind: Medium, error: unknown) {
   return `No pudimos abrir ${device[kind]}. Revisa el dispositivo y cierra otras aplicaciones que lo estén usando. El chat sigue disponible.`;
 }
 
+function screenHelp(error: unknown) {
+  const name = error && typeof error === 'object' && 'name' in error ? error.name : '';
+  if (name === 'NotAllowedError' || name === 'AbortError')
+    return 'Cancelaste la selección de pantalla. No se realizaron cambios en la sala.';
+  if (name === 'NotFoundError')
+    return 'No encontramos una pantalla o ventana disponible para compartir.';
+  return 'No pudimos compartir la pantalla. Revisa los permisos del navegador.';
+}
+
 export const idleCall = {
-  streams: new Map<string, MediaStream>(), busy: new Set<Medium>(), audio: false, video: false, notice: '',
+  streams: new Map<string, MediaStream>(),
+  busy: new Set<ControlMedium>(),
+  audio: false,
+  video: false,
+  screen: false,
+  notice: '',
 };
 export const noSubscription = () => () => {};
 export const idleSnapshot = () => idleCall;
@@ -22,8 +38,11 @@ export const idleSnapshot = () => idleCall;
 export class RoomCall {
   private peers = new Map<string, PeerMedia>();
   private local = new MediaStream();
+  private audioTrack: MediaStreamTrack | null = null;
+  private cameraTrack: MediaStreamTrack | null = null;
+  private screenTrack: MediaStreamTrack | null = null;
   private listeners = new Set<() => void>();
-  private state = { ...idleCall, streams: new Map<string, MediaStream>() };
+  private state = { ...idleCall, streams: new Map<string, MediaStream>(), busy: new Set<ControlMedium>() };
   private closed = false;
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -35,14 +54,26 @@ export class RoomCall {
   private roomId: string;
   private uid: string;
   private ice: RTCIceServer[];
-  private ownState: (audio: boolean, video: boolean) => void;
-  constructor(socket: Socket, roomId: string, uid: string, ice: RTCIceServer[],
-    ownState: (audio: boolean, video: boolean) => void) {
+  private ownState: (audio: boolean, video: boolean, screen?: boolean) => void;
+  private participantName?: (uid: string) => string | undefined;
+  constructor(
+    socket: Socket,
+    roomId: string,
+    uid: string,
+    ice: RTCIceServer[],
+    ownState: (audio: boolean, video: boolean, screen?: boolean) => void,
+    participantName?: (uid: string) => string | undefined
+  ) {
     this.socket = socket;
     this.roomId = roomId;
     this.uid = uid;
     this.ice = ice;
     this.ownState = ownState;
+    this.participantName = participantName;
+  }
+
+  get canShareScreen(): boolean {
+    return typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getDisplayMedia);
   }
 
   private update(changes: Partial<typeof idleCall>) {
@@ -88,23 +119,47 @@ export class RoomCall {
     this.update({ streams });
   }
 
+  /** Mantiene en `this.local` las pistas salientes: la pantalla tiene prioridad sobre la cámara. */
+  private syncLocalStream() {
+    if (this.audioTrack && this.audioTrack.readyState !== 'live') this.audioTrack = null;
+    if (this.cameraTrack && this.cameraTrack.readyState !== 'live') this.cameraTrack = null;
+    if (this.screenTrack && this.screenTrack.readyState !== 'live') this.screenTrack = null;
+
+    const desired = new Set<MediaStreamTrack>();
+    if (this.audioTrack) desired.add(this.audioTrack);
+    const activeVideo = this.screenTrack ?? this.cameraTrack;
+    if (activeVideo) desired.add(activeVideo);
+
+    const current = this.local.getTracks();
+    for (const track of current) {
+      if (!desired.has(track)) this.local.removeTrack(track);
+    }
+    for (const track of desired) {
+      if (!current.includes(track)) this.local.addTrack(track);
+    }
+  }
+
   private publishTracks() {
-    const audio = this.local.getAudioTracks().length > 0;
-    const video = this.local.getVideoTracks().length > 0;
+    this.syncLocalStream();
+    const audio = Boolean(this.audioTrack);
+    // Decisión BE Lead: videoEnabled siempre indica la cámara, aunque esté presentando pantalla.
+    const video = Boolean(this.cameraTrack);
+    const screen = Boolean(this.screenTrack);
     const streams = new Map(this.state.streams).set(this.uid, this.local);
-    this.update({ audio, video, streams });
+    this.update({ audio, video, screen, streams });
     for (const peer of this.peers.values()) peer.tracksChanged();
-    this.ownState(audio, video);
+    this.ownState(audio, video, screen);
     void this.send('media:state', { audioEnabled: audio, videoEnabled: video });
   }
 
   async toggle(kind: Medium) {
     if (this.closed || this.state.busy.has(kind)) return;
-    const current = this.local.getTracks().find(track => track.kind === kind);
+    const current = kind === 'audio' ? this.audioTrack : this.cameraTrack;
     if (current) {
       current.onended = null;
       current.stop();
-      this.local.removeTrack(current);
+      if (kind === 'audio') this.audioTrack = null;
+      else this.cameraTrack = null;
       this.publishTracks();
       return;
     }
@@ -119,19 +174,110 @@ export class RoomCall {
       for (const item of stream.getTracks()) if (this.closed || item !== track) item.stop();
       if (this.closed) return;
       if (!track) throw new DOMException('Sin dispositivo', 'NotFoundError');
-      this.local.addTrack(track);
+      if (kind === 'audio') this.audioTrack = track;
+      else this.cameraTrack = track;
       track.onended = () => {
-        this.local.removeTrack(track);
+        if (kind === 'audio') this.audioTrack = null;
+        else this.cameraTrack = null;
         this.publishTracks();
         this.update({ notice: `Se desconectó ${device[kind]}. Puedes volver a activarlo o seguir en el chat.` });
       };
       this.publishTracks();
+      if (kind === 'video' && this.screenTrack) {
+        this.update({ notice: 'Cámara activada; se mostrará cuando dejes de compartir pantalla.' });
+      }
     } catch (error) {
       this.update({ notice: permissionHelp(kind, error) });
     } finally {
       const busy = new Set(this.state.busy);
       busy.delete(kind);
       this.update({ busy });
+    }
+  }
+
+  async toggleScreen() {
+    if (this.closed || this.state.busy.has('screen')) return;
+    if (this.screenTrack) {
+      await this.stopScreenShare(false);
+      return;
+    }
+    if (!this.canShareScreen) {
+      this.update({ notice: 'Tu navegador o dispositivo no permite compartir pantalla. Puedes seguir en la sala.' });
+      return;
+    }
+
+    this.update({ busy: new Set(this.state.busy).add('screen'), notice: '' });
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const track = stream.getTracks().find(item => item.kind === 'video' && item.readyState === 'live');
+      for (const item of stream.getTracks()) if (this.closed || item !== track) item.stop();
+      if (this.closed) return;
+      if (!track) throw new DOMException('Sin pantalla', 'NotFoundError');
+
+      let ack: { ok?: boolean; code?: string; presenterUid?: string } | undefined;
+      try {
+        if (!this.socket.connected) throw new Error('DISCONNECTED');
+        ack = await this.socket.timeout(8000).emitWithAck('screen:start', { roomId: this.roomId });
+      } catch {
+        track.stop();
+        this.update({ notice: 'No pudimos iniciar la presentación de pantalla. Revisa tu conexión e inténtalo de nuevo.' });
+        return;
+      }
+
+      if (this.closed) {
+        track.stop();
+        if (ack?.ok && this.socket.connected) {
+          void this.socket.timeout(8000).emitWithAck('screen:stop', { roomId: this.roomId }).catch(() => {});
+        }
+        return;
+      }
+
+      if (!ack?.ok) {
+        track.stop();
+        if (ack?.code === 'SCREEN_SHARE_BUSY') {
+          const presenter = typeof ack.presenterUid === 'string' ? this.participantName?.(ack.presenterUid) : undefined;
+          this.update({
+            notice: presenter
+              ? `${presenter} ya está presentando su pantalla.`
+              : 'Otro participante ya está presentando su pantalla.',
+          });
+        } else {
+          this.update({ notice: 'No pudimos iniciar la presentación de pantalla. Inténtalo de nuevo.' });
+        }
+        return;
+      }
+
+      this.screenTrack = track;
+      track.onended = () => {
+        void this.stopScreenShare(true);
+      };
+      this.publishTracks();
+      this.update({ notice: 'Estás compartiendo tu pantalla.' });
+    } catch (error) {
+      this.update({ notice: screenHelp(error) });
+    } finally {
+      const busy = new Set(this.state.busy);
+      busy.delete('screen');
+      this.update({ busy });
+    }
+  }
+
+  async stopScreenShare(fromBrowser = false) {
+    if (!this.screenTrack) return;
+    const track = this.screenTrack;
+    this.screenTrack = null;
+    track.onended = null;
+    track.stop();
+
+    // Se restaura de inmediato la cámara (si estaba activa) o null en las conexiones P2P.
+    this.publishTracks();
+    const restored = this.cameraTrack ? ' Volvió tu cámara.' : '';
+    this.update({
+      notice: `${fromBrowser ? 'Detuviste la presentación desde el navegador.' : 'Dejaste de compartir pantalla.'}${restored}`,
+    });
+
+    if (!this.closed && this.socket.connected) {
+      await this.socket.timeout(8000).emitWithAck('screen:stop', { roomId: this.roomId }).catch(() => {});
     }
   }
 
@@ -155,10 +301,15 @@ export class RoomCall {
 
   close() {
     this.closed = true;
-    for (const track of this.local.getTracks()) {
+    const uniqueTracks = new Set([this.audioTrack, this.cameraTrack, this.screenTrack, ...this.local.getTracks()]);
+    for (const track of uniqueTracks) {
+      if (!track) continue;
       track.onended = null;
       track.stop();
     }
+    this.audioTrack = null;
+    this.cameraTrack = null;
+    this.screenTrack = null;
     for (const peer of this.peers.values()) peer.close();
     this.peers.clear();
     this.listeners.clear();
