@@ -62,7 +62,7 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   const socket = io(url, {
     autoConnect: false,
     auth: (done) => {
-      void user.getIdToken().then(token => { if (active) done({ token }); })
+      void user.getIdToken(true).then(token => { if (active) done({ token }); })
         .catch(() => { if (active) listeners.unavailable(); });
     },
   });
@@ -211,6 +211,18 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
     listeners.unavailable();
     // El servidor cierra la conexión cuando vence el token.
     if (reason === 'io server disconnect') socket.connect();
+  });
+  socket.on('auth:expiring', async () => {
+    try {
+      const token = await user.getIdToken(true);
+      if (!active || !socket.connected) return;
+      const ack = await socket.timeout(8000).emitWithAck('auth:renew', { token });
+      if (!ack?.ok) {
+        console.warn('No se pudo renovar el token en tiempo real:', ack?.code);
+      }
+    } catch {
+      // Si falla la renovación, el servidor cerrará el socket al vencer y el cliente reconectará.
+    }
   });
   socket.connect();
   const hide = () => socket.disconnect();

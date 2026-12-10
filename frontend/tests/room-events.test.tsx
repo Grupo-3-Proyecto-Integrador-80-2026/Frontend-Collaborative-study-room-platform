@@ -30,7 +30,8 @@ vi.mock('../src/services/roomCall', () => ({
   },
 }));
 
-const user = { uid: 'ana', getIdToken: async () => 'token' } as unknown as User;
+const getIdToken = vi.fn(async () => 'token');
+const user = { uid: 'ana', getIdToken } as unknown as User;
 const listeners = () => ({
   joined: vi.fn(), messageReceived: vi.fn(), membersChanged: vi.fn(), profilesChanged: vi.fn(), callChanged: vi.fn(),
   renamed: vi.fn(), deleted: vi.fn(), missing: vi.fn(), unavailable: vi.fn(),
@@ -41,6 +42,7 @@ beforeEach(() => {
   vi.stubGlobal('RTCPeerConnection', class {});
   vi.stubGlobal('MediaStream', class {});
   sockets.length = 0; calls.length = 0;
+  getIdToken.mockClear();
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
@@ -68,5 +70,18 @@ it('no vuelve a encender nada si la desconexión fue a propósito (salir u ocult
   await socket.fire('connect');
   await vi.waitFor(() => expect(calls).toHaveLength(2));
   expect(calls[1].resume).not.toHaveBeenCalled();
+  stop();
+});
+
+it('renueva el token sin cortar la llamada cuando recibe auth:expiring', async () => {
+  const { socket, stop } = await joined();
+  const emit = vi.fn().mockResolvedValue({ ok: true });
+  vi.spyOn(socket, 'timeout').mockReturnValue({ emitWithAck: emit });
+
+  await socket.fire('auth:expiring', { expiresAt: new Date(Date.now() + 120_000).toISOString() });
+
+  expect(getIdToken).toHaveBeenCalledWith(true);
+  expect(emit).toHaveBeenCalledWith('auth:renew', { token: 'token' });
+  expect(calls[0].close).not.toHaveBeenCalled();
   stop();
 });
