@@ -102,21 +102,23 @@ export function CallControls({ call, state, uid, presenterUid, presenterName, on
       : `${presenterName || 'Otro participante'} ya está presentando su pantalla.`;
   }
 
+  const hasNotice = Boolean(state.busy.size || state.notice);
+  const controlSize = 'min-h-11 2xl:min-h-12 px-4 2xl:px-5 py-2.5 text-sm 2xl:text-base';
   const leaveButtonClass =
-    'min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white transition-colors cursor-pointer';
+    `${controlSize} inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 font-semibold text-white transition-colors cursor-pointer`;
 
-  return <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3.5 text-center">
+  return <footer className="shrink-0 border-t border-slate-800 bg-slate-900 px-4 py-4 2xl:py-5 text-center">
     {call ? <>
       {!supported && (
         <p id="screen-share-help" className="mx-auto mb-3 max-w-2xl rounded-xl border border-amber-500/60 bg-amber-950/70 px-4 py-2.5 text-xs sm:text-sm text-amber-100">
           {shareExplanation}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
         <button type="button" aria-pressed={state.audio}
           aria-label={state.audio ? 'Micrófono activo, pulsar para silenciar' : 'Silenciado, pulsar para activar micrófono'}
           disabled={state.busy.has('audio')} onClick={() => void call.toggle('audio')}
-          className={`min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`${controlSize} inline-flex items-center justify-center gap-2 rounded-xl border font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
             state.audio
               ? 'border-emerald-500 bg-emerald-700 hover:bg-emerald-800'
               : 'border-rose-500 bg-rose-700 hover:bg-rose-800'
@@ -128,7 +130,7 @@ export function CallControls({ call, state, uid, presenterUid, presenterName, on
         <button type="button" aria-pressed={state.video}
           aria-label={state.video ? 'Cámara activa, pulsar para apagar' : 'Cámara apagada, pulsar para activar'}
           disabled={state.busy.has('video')} onClick={() => void call.toggle('video')}
-          className={`min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`${controlSize} inline-flex items-center justify-center gap-2 rounded-xl border font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
             state.video
               ? 'border-indigo-400 bg-indigo-600 hover:bg-indigo-700'
               : 'border-slate-500 bg-slate-800 hover:bg-slate-700'
@@ -141,7 +143,7 @@ export function CallControls({ call, state, uid, presenterUid, presenterName, on
           aria-label={!supported ? 'No disponible para compartir pantalla en este dispositivo' : undefined}
           aria-describedby={shareExplanation ? 'screen-share-help' : undefined}
           onClick={() => void call.toggleScreen()}
-          className={`min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`${controlSize} inline-flex items-center justify-center gap-2 rounded-xl border font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
             state.screen
               ? 'border-amber-400 bg-amber-700 hover:bg-amber-800'
               : 'border-slate-500 bg-slate-800 hover:bg-slate-700'
@@ -166,11 +168,11 @@ export function CallControls({ call, state, uid, presenterUid, presenterName, on
       </div>
 
       {supported && shareExplanation && (
-        <p id="screen-share-help" className="mt-2 text-xs text-slate-300">
+        <p id="screen-share-help" className="mt-2.5 text-xs sm:text-sm text-slate-300">
           {shareExplanation}
         </p>
       )}
-      <p role="status" className="mt-1.5 min-h-5 text-sm text-slate-200">
+      <p role="status" className={hasNotice ? 'mt-2.5 text-sm text-slate-200' : 'sr-only'}>
         {state.busy.size ? 'Esperando permiso del navegador…' : state.notice}
       </p>
     </> : (

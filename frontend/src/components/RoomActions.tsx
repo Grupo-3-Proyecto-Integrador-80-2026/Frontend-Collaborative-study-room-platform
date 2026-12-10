@@ -58,7 +58,7 @@ export function RoomActions({ room, inRoom, onRenamed, onDeleted, onDeletingChan
       {inRoom && <Button ref={toggle} variant="outline" aria-expanded={expanded} aria-controls={groupId}
         icon={<EllipsisVertical size={16} />} onClick={() => setExpanded(!expanded)}>Acciones de la sala</Button>}
       <div id={groupId} hidden={inRoom && !expanded}>
-        <div className={inRoom ? 'absolute sm:right-0 z-10 mt-1 rounded-xl bg-white shadow-lg border border-slate-200 p-2 grid w-48' : 'flex flex-wrap justify-end gap-2'}>
+        <div className={inRoom ? 'absolute right-0 z-20 mt-1 rounded-xl bg-white shadow-lg border border-slate-200 p-2 grid w-48' : 'flex flex-wrap justify-end gap-2'}>
           <button type="button" className={`${buttonStyle} text-slate-700 hover:bg-indigo-50`} aria-label={`Editar nombre de ${room.name}`} onClick={() => setAction('edit')}>
             <Pencil size={16} aria-hidden="true" />{inRoom ? 'Editar nombre' : 'Editar'}
           </button>

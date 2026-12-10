@@ -5,7 +5,10 @@
 .room-stage { container-type: inline-size; }
 .room-tiles {
   grid-template-columns: minmax(0, 1fr);
-  max-width: min(100%, calc((100dvh - 13.5rem) * 16 / 9));
+  max-width: min(100%, calc((100dvh - 16rem) * 16 / 9));
+}
+.room-tiles[data-single="true"] {
+  max-width: min(56rem, calc((100dvh - 17rem) * 16 / 9));
 }
 .room-tiles > li[data-presenter="true"] {
   grid-column: 1 / -1;
@@ -22,7 +25,7 @@
 @container (min-width: 48rem) {
   .room-tiles[data-many="true"]:has(> li:nth-child(5)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: min(100%, calc((100dvh - 13.5rem) * 8 / 3));
+    max-width: min(100%, calc((100dvh - 16rem) * 8 / 3));
   }
 }
 

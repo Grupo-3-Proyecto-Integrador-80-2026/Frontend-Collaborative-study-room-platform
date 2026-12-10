@@ -165,12 +165,16 @@ function RoomView({ id }: { id: string }) {
   };
 
   if (loadState === 'loading' || loadState === 'connecting') {
-    return <LoadingBanner>{loadState === 'connecting' ? 'Conectando con la sala…' : 'Cargando la sala de estudio...'}</LoadingBanner>;
+    return (
+      <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <LoadingBanner>{loadState === 'connecting' ? 'Conectando con la sala…' : 'Cargando la sala de estudio...'}</LoadingBanner>
+      </div>
+    );
   }
 
   if (loadState === 'error' || loadState === 'realtime-error') {
     return (
-      <div className="w-full">
+      <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         <ErrorBanner title={loadState === 'realtime-error' ? 'Encontramos la sala, pero no pudimos conectar en tiempo real.' : 'No pudimos consultar la sala en la API.'} onRetry={retry}>
           Revisa tu conexión e inténtalo de nuevo.
         </ErrorBanner>
@@ -274,7 +278,7 @@ function RoomView({ id }: { id: string }) {
         </div>
       )}
 
-      <div className={`flex-1 min-h-0 grid grid-cols-1 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
+      <div className={`flex-1 min-h-0 grid grid-cols-1 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]' : ''}`}>
         <div className="min-w-0 min-h-0 flex flex-col bg-slate-950">
           {stage}
         </div>
