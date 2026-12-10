@@ -15,6 +15,11 @@ function permissionHelp(kind: Medium, error: unknown) {
   return `No pudimos abrir ${device[kind]}. Revisa el dispositivo y cierra otras aplicaciones que lo estén usando. El chat sigue disponible.`;
 }
 
+function isPermissionDeniedError(error: unknown): boolean {
+  const name = error && typeof error === 'object' && 'name' in error ? error.name : '';
+  return name === 'NotAllowedError' || name === 'SecurityError';
+}
+
 function screenHelp(error: unknown) {
   const name = error && typeof error === 'object' && 'name' in error ? error.name : '';
   if (name === 'NotAllowedError' || name === 'AbortError')
@@ -31,6 +36,8 @@ export const idleCall = {
   video: false,
   screen: false,
   notice: '',
+  permissionDenied: null as Medium | null,
+  screenError: null as string | null,
 };
 export const noSubscription = () => () => {};
 export const idleSnapshot = () => idleCall;
@@ -152,6 +159,21 @@ export class RoomCall {
     void this.send('media:state', { audioEnabled: audio, videoEnabled: video });
   }
 
+  dismissPermissionError() {
+    this.update({ permissionDenied: null });
+  }
+
+  async retryPermission() {
+    const kind = this.state.permissionDenied;
+    if (!kind) return;
+    this.update({ permissionDenied: null });
+    await this.toggle(kind);
+  }
+
+  dismissScreenError() {
+    this.update({ screenError: null });
+  }
+
   async toggle(kind: Medium) {
     if (this.closed || this.state.busy.has(kind)) return;
     const current = kind === 'audio' ? this.audioTrack : this.cameraTrack;
@@ -167,7 +189,7 @@ export class RoomCall {
       this.update({ notice: 'Para usar cámara y micrófono, abre la sala con HTTPS en un navegador compatible. Puedes seguir en el chat.' });
       return;
     }
-    this.update({ busy: new Set(this.state.busy).add(kind), notice: '' });
+    this.update({ busy: new Set(this.state.busy).add(kind), notice: '', permissionDenied: null });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ [kind]: true });
       const track = stream.getTracks().find(item => item.kind === kind && item.readyState === 'live');
@@ -187,7 +209,10 @@ export class RoomCall {
         this.update({ notice: 'Cámara activada; se mostrará cuando dejes de compartir pantalla.' });
       }
     } catch (error) {
-      this.update({ notice: permissionHelp(kind, error) });
+      this.update({
+        notice: permissionHelp(kind, error),
+        permissionDenied: isPermissionDeniedError(error) ? kind : null,
+      });
     } finally {
       const busy = new Set(this.state.busy);
       busy.delete(kind);
@@ -202,11 +227,12 @@ export class RoomCall {
       return;
     }
     if (!this.canShareScreen) {
-      this.update({ notice: 'Tu navegador o dispositivo no permite compartir pantalla. Puedes seguir en la sala.' });
+      const msg = 'Tu navegador o dispositivo no permite compartir pantalla. Usa un computador para presentar.';
+      this.update({ notice: msg, screenError: msg });
       return;
     }
 
-    this.update({ busy: new Set(this.state.busy).add('screen'), notice: '' });
+    this.update({ busy: new Set(this.state.busy).add('screen'), notice: '', screenError: null });
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       const track = stream.getTracks().find(item => item.kind === 'video' && item.readyState === 'live');
@@ -254,7 +280,10 @@ export class RoomCall {
       this.publishTracks();
       this.update({ notice: 'Estás compartiendo tu pantalla.' });
     } catch (error) {
-      this.update({ notice: screenHelp(error) });
+      const msg = screenHelp(error);
+      const name = error && typeof error === 'object' && 'name' in error ? error.name : '';
+      const cancelled = name === 'NotAllowedError' || name === 'AbortError';
+      this.update({ notice: msg, screenError: cancelled ? null : msg });
     } finally {
       const busy = new Set(this.state.busy);
       busy.delete('screen');
@@ -269,7 +298,6 @@ export class RoomCall {
     track.onended = null;
     track.stop();
 
-    // Se restaura de inmediato la cámara (si estaba activa) o null en las conexiones P2P.
     this.publishTracks();
     const restored = this.cameraTrack ? ' Volvió tu cámara.' : '';
     this.update({

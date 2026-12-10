@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, MessageSquare, Mic, MicOff, MonitorUp, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
+import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
@@ -55,6 +56,8 @@ function RoomView({ id }: { id: string }) {
   const deletingHere = useRef(false);
   const justCreated = Boolean(isHost && location.state?.justCreated && !notice);
   const room = { id, name };
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const cancelLeaveRef = useRef<HTMLButtonElement>(null);
   const leaveDeleted = (host: boolean) => navigate('/panel', { replace: true,
     state: host ? { roomNotice: `Sala «${name}» eliminada.` } : { deletedByHost: name } });
   const onDeletedEvent = useEffectEvent(leaveDeleted);
@@ -129,13 +132,33 @@ function RoomView({ id }: { id: string }) {
   const presenterName = presenterUid
     ? people.find(person => person.uid === presenterUid)?.displayName
     : undefined;
-  const stage = <RoomStage people={people} uid={uid} ownerId={ownerId} presenterUid={presenterUid} connected={chat.connected} unavailable={liveError}
+  const stage = <RoomStage
+    people={people}
+    uid={uid}
+    ownerId={ownerId}
+    presenterUid={presenterUid}
+    connected={chat.connected}
+    unavailable={liveError}
+    permissionDenied={media.permissionDenied}
+    onRetryPermission={() => void call?.retryPermission()}
+    onDismissPermission={() => call?.dismissPermissionError()}
+    screenError={media.screenError}
+    onDismissScreenError={() => call?.dismissScreenError()}
     media={person => {
       const stream = media.streams.get(person.uid);
       return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} sharing={person.uid === presenterUid} name={person.displayName} />;
     }}
-    controls={chat.connected && <CallControls call={call} state={media} uid={uid} presenterUid={presenterUid} presenterName={presenterName} />} />;
-
+    controls={chat.connected && (
+      <CallControls
+        call={call}
+        state={media}
+        uid={uid}
+        presenterUid={presenterUid}
+        presenterName={presenterName}
+        onLeave={() => setShowLeaveModal(true)}
+      />
+    )}
+  />;
   const retry = () => {
     setLoadState('loading');
     setReloadKey((key) => key + 1);
@@ -291,6 +314,43 @@ function RoomView({ id }: { id: string }) {
           </section>
         </aside>
       </div>
+
+      <Modal
+        isOpen={showLeaveModal}
+        onClose={() => setShowLeaveModal(false)}
+        role="alertdialog"
+        titleId="leave-room-title"
+        title="¿Salir de la sala?"
+        descriptionId="leave-room-subtitle"
+        description={<p className="text-slate-600">{room.name}</p>}
+        icon={
+          <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0" aria-hidden="true">
+            <LogOut className="w-5 h-5" />
+          </div>
+        }
+        closeLabel="Cerrar ventana de salir de la sala"
+        initialFocusRef={cancelLeaveRef}
+      >
+        <p className="text-sm text-slate-600 leading-relaxed [text-wrap:pretty]">
+          Se cerrará tu conexión de audio y video en esta sesión. Podrás volver a entrar cuando quieras desde tu Panel o con el ID de la sala.
+        </p>
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 mt-5 pt-4 border-t border-slate-200">
+          <Button ref={cancelLeaveRef} variant="outline" onClick={() => setShowLeaveModal(false)}>
+            Cancelar
+          </Button>
+          <Button
+            variant="danger"
+            icon={<LogOut className="w-4 h-4" aria-hidden="true" />}
+            onClick={() => {
+              setShowLeaveModal(false);
+              call?.close();
+              navigate('/panel');
+            }}
+          >
+            Salir de la sala
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }
