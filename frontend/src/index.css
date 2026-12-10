@@ -4,6 +4,9 @@
 
 .room-stage { container-type: inline-size; }
 .room-tiles { grid-template-columns: minmax(0, 1fr); }
+.room-tiles > li[data-presenter="true"] {
+  grid-column: 1 / -1;
+}
 @container (min-width: 32rem) {
   .room-tiles:has(> li:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, MessageSquare, Mic, MicOff, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, MessageSquare, Mic, MicOff, MonitorUp, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
@@ -41,6 +41,7 @@ function RoomView({ id }: { id: string }) {
   const [members, setMembers] = useState<string[]>([]);
   const [profiles, setProfiles] = useState<Participant[]>([]);
   const [call, setCall] = useState<RoomCall | null>(null);
+  const [presenterUid, setPresenterUid] = useState<string | null>(null);
   const media = useSyncExternalStore(call?.subscribe ?? noSubscription, call?.getSnapshot ?? idleSnapshot);
   const [mobilePanel, setMobilePanel] = useState<'chat' | 'people'>('chat');
   const [panelOpen, setPanelOpen] = useState(true);
@@ -86,14 +87,19 @@ function RoomView({ id }: { id: string }) {
           membersChanged: setMembers,
           profilesChanged: setProfiles,
           callChanged: setCall,
+          presenterChanged: setPresenterUid,
           renamed: setName,
           // El evento bloquea la sala antes de que la API termine de borrar los mensajes.
           // Quien inició el DELETE espera su 204; los demás salen de inmediato.
-          deleted: () => { if (!deletingHere.current) onDeletedEvent(own); },
+          deleted: () => {
+            setPresenterUid(null);
+            if (!deletingHere.current) onDeletedEvent(own);
+          },
           missing: () => setLoadState('not-found'),
           unavailable: () => {
             setSender(null);
             setLiveError(true);
+            setPresenterUid(null);
             if (!admitted) setLoadState('realtime-error');
           },
         });
@@ -118,14 +124,17 @@ function RoomView({ id }: { id: string }) {
   const people = members.map(member => profiles.find(person => person.uid === member) ?? {
     uid: member, displayName: member === uid ? fullName || 'Tú' : 'Participante',
     username: member === uid ? profile?.username ?? '' : '', avatarUrl: null,
-    audioEnabled: false, videoEnabled: false,
+    audioEnabled: false, videoEnabled: false, screenSharing: member === presenterUid,
   });
-  const stage = <RoomStage people={people} uid={uid} ownerId={ownerId} connected={chat.connected} unavailable={liveError}
+  const presenterName = presenterUid
+    ? people.find(person => person.uid === presenterUid)?.displayName
+    : undefined;
+  const stage = <RoomStage people={people} uid={uid} ownerId={ownerId} presenterUid={presenterUid} connected={chat.connected} unavailable={liveError}
     media={person => {
       const stream = media.streams.get(person.uid);
-      return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} name={person.displayName} />;
+      return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} sharing={person.uid === presenterUid} name={person.displayName} />;
     }}
-    controls={chat.connected && <CallControls call={call} state={media} />} />;
+    controls={chat.connected && <CallControls call={call} state={media} uid={uid} presenterUid={presenterUid} presenterName={presenterName} />} />;
 
   const retry = () => {
     setLoadState('loading');
@@ -255,10 +264,6 @@ function RoomView({ id }: { id: string }) {
       <div className={`grid items-start gap-6 ${panelOpen ? 'lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]' : ''}`}>
         <div className="min-w-0 rounded-2xl bg-slate-900">
           {stage}
-          <button type="button" aria-expanded={panelOpen} aria-controls="room-panel" onClick={() => setPanelOpen(!panelOpen)}
-            className="mx-4 mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-slate-200 hover:bg-slate-800">
-            <PanelRight size={16} />{panelOpen ? 'Ocultar panel' : 'Mostrar panel'}
-          </button>
         </div>
         <aside id="room-panel" hidden={!panelOpen} className="min-w-0">
           <div role="group" aria-label="Vista de la sala" className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1">
@@ -290,10 +295,14 @@ function RoomView({ id }: { id: string }) {
   );
 }
 
-function ParticipantIcons({ audioEnabled, videoEnabled }: Participant) {
+function ParticipantIcons({ audioEnabled, videoEnabled, screenSharing }: Participant) {
   const Microphone = audioEnabled ? Mic : MicOff;
   const Camera = videoEnabled ? Video : VideoOff;
   return <span className="flex shrink-0 gap-1">
+    {screenSharing && (
+      <MonitorUp role="img" aria-label="Compartiendo pantalla"
+        className="size-7 rounded-md border border-indigo-300 bg-indigo-50 p-1 text-indigo-700" />
+    )}
     <Microphone role="img" aria-label={audioEnabled ? 'Micrófono activo' : 'Micrófono apagado'}
       className={`size-7 rounded-md border p-1 ${audioEnabled ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600'}`} />
     <Camera role="img" aria-label={videoEnabled ? 'Cámara activa' : 'Cámara apagada'}

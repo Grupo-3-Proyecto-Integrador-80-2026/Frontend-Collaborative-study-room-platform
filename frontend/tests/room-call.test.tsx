@@ -115,3 +115,55 @@ it('si al reconectar se niega la cámara, conserva el micrófono y explica cómo
   await call.resume(['audio', 'video']);
   expect(call.getSnapshot()).toMatchObject({ audio: true, video: false, notice: expect.stringMatching(/bloqueó la cámara/) });
 });
+
+it('reemplaza la cámara por la pantalla al compartir y restaura la cámara al detener desde app o navegador', async () => {
+  const { call, capture, emit } = fixture();
+  const display = vi.fn();
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture, getDisplayMedia: display } });
+  const camera = device('video');
+  const screen = device('video');
+  capture.mockResolvedValueOnce(camera.stream);
+  display.mockResolvedValueOnce(screen.stream);
+
+  await call.toggle('video');
+  await call.toggleScreen();
+
+  expect(emit).toHaveBeenCalledWith('screen:start', { roomId: 'room' });
+  // Decisión BE Lead: videoEnabled sigue en true aunque esté presentando pantalla
+  expect(emit).toHaveBeenLastCalledWith('media:state', { roomId: 'room', audioEnabled: false, videoEnabled: true });
+  expect(call.getSnapshot()).toMatchObject({ video: true, screen: true });
+
+  // Detiene desde el botón nativo del navegador (track.onended)
+  screen.stream.tracks[0].onended?.(new Event('ended'));
+  await vi.waitFor(() => expect(emit).toHaveBeenCalledWith('screen:stop', { roomId: 'room' }));
+  expect(screen.stop).toHaveBeenCalledOnce();
+  expect(camera.stop).not.toHaveBeenCalled();
+  expect(call.getSnapshot()).toMatchObject({ video: true, screen: false });
+  expect(call.getSnapshot().notice).toContain('Volvió tu cámara');
+
+  call.close();
+});
+
+it('cancela el selector sin emitir cambios y detiene la captura si recibe SCREEN_SHARE_BUSY', async () => {
+  const capture = vi.fn();
+  const display = vi.fn();
+  vi.stubGlobal('MediaStream', TestStream);
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture, getDisplayMedia: display } });
+  const emit = vi.fn().mockResolvedValue({ ok: false, code: 'SCREEN_SHARE_BUSY', presenterUid: 'luis' });
+  const socket = { connected: true, timeout: () => ({ emitWithAck: emit }) };
+  const call = new RoomCall(socket as unknown as Socket, 'room', 'ana', [], vi.fn(), uid => (uid === 'luis' ? 'Luis Díaz' : undefined));
+
+  // Cancelación del usuario
+  display.mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
+  await call.toggleScreen();
+  expect(emit).not.toHaveBeenCalled();
+  expect(call.getSnapshot().screen).toBe(false);
+
+  // Condición de carrera: otro ya presentó primero
+  const screen = device('video');
+  display.mockResolvedValueOnce(screen.stream);
+  await call.toggleScreen();
+  expect(screen.stop).toHaveBeenCalledOnce();
+  expect(call.getSnapshot()).toMatchObject({ screen: false, notice: 'Luis Díaz ya está presentando su pantalla.' });
+  call.close();
+});
