@@ -81,12 +81,13 @@ export function CallMedia({ stream, local, camera, sharing = false, name }: {
   </>;
 }
 
-export function CallControls({ call, state, uid, presenterUid, presenterName }: {
+export function CallControls({ call, state, uid, presenterUid, presenterName, onLeave }: {
   call: RoomCall | null;
   state: typeof idleCall;
   uid?: string;
   presenterUid?: string | null;
   presenterName?: string;
+  onLeave?: () => void;
 }) {
   const supported = call?.canShareScreen ?? false;
   const blockedByOther = Boolean(presenterUid && !state.screen);
@@ -94,15 +95,23 @@ export function CallControls({ call, state, uid, presenterUid, presenterName }: 
 
   let shareExplanation = '';
   if (call && !supported) {
-    shareExplanation = 'Tu navegador o dispositivo no permite compartir pantalla.';
+    shareExplanation = 'Este navegador o dispositivo no permite compartir pantalla. Usa un computador para presentar.';
   } else if (blockedByOther) {
     shareExplanation = presenterUid === uid
       ? 'Ya estás presentando tu pantalla desde otra pestaña.'
       : `${presenterName || 'Otro participante'} ya está presentando su pantalla.`;
   }
 
+  const leaveButtonClass =
+    'min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white transition-colors cursor-pointer';
+
   return <footer className="border-t border-slate-800 bg-slate-900 px-4 py-3.5 text-center">
     {call ? <>
+      {!supported && (
+        <p id="screen-share-help" className="mx-auto mb-3 max-w-2xl rounded-xl border border-amber-500/60 bg-amber-950/70 px-4 py-2.5 text-xs sm:text-sm text-amber-100">
+          {shareExplanation}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         <button type="button" aria-pressed={state.audio}
           aria-label={state.audio ? 'Micrófono activo, pulsar para silenciar' : 'Silenciado, pulsar para activar micrófono'}
@@ -129,6 +138,7 @@ export function CallControls({ call, state, uid, presenterUid, presenterName }: 
         </button>
 
         <button type="button" aria-pressed={state.screen} disabled={shareDisabled}
+          aria-label={!supported ? 'No disponible para compartir pantalla en este dispositivo' : undefined}
           aria-describedby={shareExplanation ? 'screen-share-help' : undefined}
           onClick={() => void call.toggleScreen()}
           className={`min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
@@ -136,18 +146,26 @@ export function CallControls({ call, state, uid, presenterUid, presenterName }: 
               ? 'border-amber-400 bg-amber-700 hover:bg-amber-800'
               : 'border-slate-500 bg-slate-800 hover:bg-slate-700'
           }`}>
-          {state.screen ? <MonitorOff size={18} aria-hidden="true" /> : <MonitorUp size={18} aria-hidden="true" />}
-          <span>{state.screen ? 'Dejar de compartir' : 'Compartir pantalla'}</span>
+          {state.screen || !supported ? <MonitorOff size={18} aria-hidden="true" /> : <MonitorUp size={18} aria-hidden="true" />}
+          <span>{!supported ? 'No disponible' : state.screen ? 'Dejar de compartir' : 'Compartir pantalla'}</span>
         </button>
 
-        <Link to="/panel"
-          className="min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white transition-colors">
-          <LogOut size={18} aria-hidden="true" />
-          <span>Salir de la sala</span>
-        </Link>
+        <span aria-hidden="true" className="hidden sm:block h-7 w-px bg-slate-700 mx-0.5" />
+
+        {onLeave ? (
+          <button type="button" onClick={onLeave} className={leaveButtonClass}>
+            <LogOut size={18} aria-hidden="true" />
+            <span>Salir de la sala</span>
+          </button>
+        ) : (
+          <Link to="/panel" className={leaveButtonClass}>
+            <LogOut size={18} aria-hidden="true" />
+            <span>Salir de la sala</span>
+          </Link>
+        )}
       </div>
 
-      {shareExplanation && (
+      {supported && shareExplanation && (
         <p id="screen-share-help" className="mt-2 text-xs text-slate-300">
           {shareExplanation}
         </p>
@@ -158,11 +176,17 @@ export function CallControls({ call, state, uid, presenterUid, presenterName }: 
     </> : (
       <div className="flex flex-wrap items-center justify-center gap-3">
         <p className="text-sm text-slate-200">La videollamada no está disponible en esta conexión o navegador. Puedes seguir en el chat.</p>
-        <Link to="/panel"
-          className="min-h-11 px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500 bg-rose-700 hover:bg-rose-800 text-sm font-semibold text-white transition-colors">
-          <LogOut size={18} aria-hidden="true" />
-          <span>Salir de la sala</span>
-        </Link>
+        {onLeave ? (
+          <button type="button" onClick={onLeave} className={leaveButtonClass}>
+            <LogOut size={18} aria-hidden="true" />
+            <span>Salir de la sala</span>
+          </button>
+        ) : (
+          <Link to="/panel" className={leaveButtonClass}>
+            <LogOut size={18} aria-hidden="true" />
+            <span>Salir de la sala</span>
+          </Link>
+        )}
       </div>
     )}
   </footer>;

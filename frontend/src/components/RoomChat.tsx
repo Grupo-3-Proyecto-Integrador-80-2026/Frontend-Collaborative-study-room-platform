@@ -75,7 +75,7 @@ export function RoomChat({ messages, liveCount, latestLive, history, uid, visibl
           const atEnd = scrollHeight - scrollTop - clientHeight <= 16;
           setReadCount(previous => atEnd ? null : previous ?? liveCount);
         }}
-        className="relative h-[48dvh] lg:h-[420px] overflow-y-auto [overflow-anchor:none] overscroll-contain p-4 sm:p-5 bg-slate-50">
+        className="relative h-[48dvh] lg:h-[clamp(420px,54dvh,640px)] overflow-y-auto [overflow-anchor:none] overscroll-contain p-4 sm:p-5 bg-slate-50">
         {!messages.length && history.phase === 'ready' && <p className="text-center text-sm text-slate-600 py-8">Aún no hay mensajes en esta sala. Escribe el primero para empezar la conversación.</p>}
         <ul className="space-y-3.5">
           {messages.map((message, index) => {

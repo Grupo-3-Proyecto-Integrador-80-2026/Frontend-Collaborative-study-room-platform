@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { RoomStage } from '../src/components/RoomStage';
 
 it('actualiza las tarjetas al entrar y salir sin inventar participantes ni dispositivos', () => {
@@ -81,4 +81,27 @@ it('destaca al presentador en primer lugar y anuncia inicio y fin de presentaci�
 
   rerender(<RoomStage people={[ana, luis]} uid="a" ownerId="a" presenterUid={null} connected unavailable={false} />);
   expect(presenterLive).toHaveTextContent('Luis Rey dejó de presentar su pantalla.');
+});
+
+it('muestra la tarjeta de permisos denegados con botones para reintentar o continuar sin medios', () => {
+  const retry = vi.fn();
+  const dismiss = vi.fn();
+  render(
+    <RoomStage
+      people={[person('a', 'Ana Ruiz')]}
+      uid="a"
+      ownerId="a"
+      connected
+      unavailable={false}
+      permissionDenied="video"
+      onRetryPermission={retry}
+      onDismissPermission={dismiss}
+    />
+  );
+
+  expect(screen.getByRole('heading', { name: 'Permisos de cámara o micrófono denegados' })).toBeInTheDocument();
+  screen.getByRole('button', { name: 'Volver a solicitar permisos' }).click();
+  expect(retry).toHaveBeenCalledOnce();
+  screen.getByRole('button', { name: 'Continuar sin cámara ni micrófono' }).click();
+  expect(dismiss).toHaveBeenCalledOnce();
 });

@@ -14,6 +14,11 @@
   .room-tiles[data-many="true"]:has(> li:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+@container (min-width: 32rem) {
+  .room-tiles:has(> li:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-tiles[data-has-presenter="true"] { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

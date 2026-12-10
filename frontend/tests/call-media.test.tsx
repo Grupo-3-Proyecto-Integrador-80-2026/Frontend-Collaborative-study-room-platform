@@ -98,7 +98,8 @@ it('no ofrece silenciar la vista previa propia', () => {
 
 it('CallControls muestra botones accesibles del prototipo con aria-pressed y sin violaciones de axe', async () => {
   const toggle = vi.fn().mockResolvedValue(undefined);
-  const call = { toggle } as unknown as RoomCall;
+  const toggleScreen = vi.fn().mockResolvedValue(undefined);
+  const call = { canShareScreen: true, toggle, toggleScreen } as unknown as RoomCall;
   const { container, rerender } = render(
     <MemoryRouter>
       <main>
@@ -138,24 +139,28 @@ it('CallMedia muestra la pantalla compartida aunque la cámara esté apagada', (
   expect(video.className).toContain('object-contain');
 });
 
-it('CallControls deshabilita compartir pantalla con explicación si no hay soporte o alguien más presenta', () => {
+it('CallControls deshabilita compartir pantalla como «No disponible» si no hay soporte, o con el nombre de quien presenta, y dispara onLeave', () => {
+  const onLeave = vi.fn();
   const call = { canShareScreen: false, toggle: vi.fn(), toggleScreen: vi.fn() } as unknown as RoomCall;
   const { rerender } = render(
     <MemoryRouter>
       <main>
-        <CallControls call={call} state={idleCall} uid="ana" presenterUid={null} />
+        <CallControls call={call} state={idleCall} uid="ana" presenterUid={null} onLeave={onLeave} />
       </main>
     </MemoryRouter>
   );
-  const btn = screen.getByRole('button', { name: 'Compartir pantalla' });
+  const btn = screen.getByRole('button', { name: 'No disponible para compartir pantalla en este dispositivo' });
   expect(btn).toBeDisabled();
-  expect(btn).toHaveAccessibleDescription('Tu navegador o dispositivo no permite compartir pantalla.');
+  expect(btn).toHaveAccessibleDescription('Este navegador o dispositivo no permite compartir pantalla. Usa un computador para presentar.');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Salir de la sala' }));
+  expect(onLeave).toHaveBeenCalledOnce();
 
   const supportedCall = { canShareScreen: true, toggle: vi.fn(), toggleScreen: vi.fn() } as unknown as RoomCall;
   rerender(
     <MemoryRouter>
       <main>
-        <CallControls call={supportedCall} state={idleCall} uid="ana" presenterUid="luis" presenterName="Luis Díaz" />
+        <CallControls call={supportedCall} state={idleCall} uid="ana" presenterUid="luis" presenterName="Luis Díaz" onLeave={onLeave} />
       </main>
     </MemoryRouter>
   );

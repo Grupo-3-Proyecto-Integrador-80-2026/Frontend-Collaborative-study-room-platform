@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Mic, MicOff, MonitorUp, ShieldCheck, Video, VideoOff } from 'lucide-react';
+import { Mic, MicOff, MonitorOff, MonitorUp, ShieldAlert, ShieldCheck, Video, VideoOff } from 'lucide-react';
 import type { Participant } from '../services/roomEvents';
+import type { Medium } from '../services/roomCall';
 
 /** Nombre que lee el lector de pantalla en cada recuadro de la cuadrícula. */
 function describeTile(person: Participant, self: boolean, host: boolean, presenting: boolean) {
@@ -22,10 +23,6 @@ const sameMedia = (a: MediaSnapshot, b: MediaSnapshot) =>
     return other && other.audio === s.audio && other.video === s.video;
   });
 
-/**
- * Anuncia por nombre quién entra o sale. Al entrar o reconectar la lista llega
- * completa (o se vacía al perder la conexión): eso no se anuncia como entradas.
- */
 function usePresenceAnnouncement(people: Participant[], uid: string) {
   const current = rosterOf(people);
   const [roster, setRoster] = useState(current);
@@ -41,7 +38,6 @@ function usePresenceAnnouncement(people: Participant[], uid: string) {
   return notice;
 }
 
-/** Anuncia cambios remotos de micrófono y cámara sin mover el foco. */
 function useMediaAnnouncement(people: Participant[], uid: string) {
   const current = mediaOf(people);
   const [previous, setPrevious] = useState(current);
@@ -67,7 +63,6 @@ function useMediaAnnouncement(people: Participant[], uid: string) {
   return notice;
 }
 
-/** Anuncia quién inicia o detiene la presentación de pantalla. */
 function usePresenterAnnouncement(people: Participant[], presenterUid: string | null, uid: string) {
   const presenterName = presenterUid ? people.find(p => p.uid === presenterUid)?.displayName : undefined;
   const [prev, setPrev] = useState<{ uid: string | null; name?: string }>({ uid: null });
@@ -94,18 +89,24 @@ export function MediaBadges({ audioEnabled, videoEnabled }: Pick<Participant, 'a
   const Camera = videoEnabled ? Video : VideoOff;
   const Microphone = audioEnabled ? Mic : MicOff;
   return <span className="flex flex-wrap gap-1 text-xs">
-    <span className="inline-flex items-center gap-1 rounded border border-slate-500 px-1.5 py-0.5">
+    <span className="inline-flex items-center gap-1 rounded border border-slate-500 bg-slate-950/75 px-1.5 py-0.5">
       <Camera size={13} aria-hidden="true" />{videoEnabled ? 'Cám' : 'Sin cám'}
     </span>
-    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${audioEnabled ? 'text-emerald-300 border-emerald-700' : 'text-amber-200 border-amber-700'}`}>
+    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${audioEnabled ? 'bg-emerald-950/90 text-emerald-300 border-emerald-600' : 'bg-amber-950/90 text-amber-200 border-amber-600'}`}>
       <Microphone size={13} aria-hidden="true" />{audioEnabled ? 'Mic on' : 'Mic off'}
     </span>
   </span>;
 }
 
-export function RoomStage({ people, uid, ownerId, presenterUid = null, connected, unavailable, media, controls }: {
+export function RoomStage({
+  people, uid, ownerId, presenterUid = null, connected, unavailable,
+  permissionDenied = null, onRetryPermission, onDismissPermission,
+  screenError = null, onDismissScreenError, media, controls,
+}: {
   people: Participant[]; uid: string; ownerId: string; presenterUid?: string | null;
   connected: boolean; unavailable: boolean;
+  permissionDenied?: Medium | null; onRetryPermission?: () => void; onDismissPermission?: () => void;
+  screenError?: string | null; onDismissScreenError?: () => void;
   media?: (person: Participant) => ReactNode; controls?: ReactNode;
 }) {
   const notice = usePresenceAnnouncement(people, uid);
@@ -131,13 +132,61 @@ export function RoomStage({ people, uid, ownerId, presenterUid = null, connected
         </span>
       )}
     </header>
-    <ul className="room-tiles grid gap-3 p-4" data-many={people.length > 4} aria-label="Cuadrícula de participantes">
+
+    {permissionDenied && (
+      <div role="alert" className="m-4 rounded-2xl border border-amber-500/60 bg-slate-900/95 p-6 text-center shadow-lg">
+        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-amber-500/40 bg-amber-950 text-amber-300" aria-hidden="true">
+          <ShieldAlert size={24} />
+        </div>
+        <h3 className="text-base sm:text-lg font-bold text-white">
+          Permisos de cámara o micrófono denegados
+        </h3>
+        <p className="mx-auto mt-2 max-w-lg text-sm text-slate-200 [text-wrap:pretty]">
+          El navegador bloqueó el acceso a tu {permissionDenied === 'audio' ? 'micrófono' : 'cámara'}. Concede los permisos en la barra del navegador o continúa sin cámara ni micrófono.
+        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          {onRetryPermission && (
+            <button type="button" onClick={onRetryPermission}
+              className="min-h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
+              Volver a solicitar permisos
+            </button>
+          )}
+          {onDismissPermission && (
+            <button type="button" onClick={onDismissPermission}
+              className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-slate-500 bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
+              <VideoOff size={16} aria-hidden="true" />
+              <span>Continuar sin cámara ni micrófono</span>
+            </button>
+          )}
+        </div>
+      </div>
+    )}
+
+    {screenError && (
+      <div role="alert" className="m-4 rounded-2xl border border-rose-500/60 bg-slate-900/95 p-6 text-center shadow-lg">
+        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-rose-500/40 bg-rose-950 text-rose-300" aria-hidden="true">
+          <MonitorOff size={24} />
+        </div>
+        <h3 className="text-base sm:text-lg font-bold text-white">No se puede compartir pantalla</h3>
+        <p className="mx-auto mt-2 max-w-lg text-sm text-slate-200 [text-wrap:pretty]">{screenError}</p>
+        {onDismissScreenError && (
+          <div className="mt-5 flex justify-center">
+            <button type="button" onClick={onDismissScreenError}
+              className="min-h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
+              Volver a la sala
+            </button>
+          </div>
+        )}
+      </div>
+    )}
+
+    <ul className="room-tiles grid gap-3 p-4" data-many={people.length > 4} data-has-presenter={Boolean(presenter) || undefined} aria-label="Cuadrícula de participantes">
       {orderedPeople.map(person => {
         const presenting = person.uid === presenterUid || Boolean(person.screenSharing);
         return (
           <li key={person.uid} data-presenter={presenting || undefined}
             className={`relative isolate aspect-video overflow-hidden rounded-xl border bg-gradient-to-br from-slate-800 to-slate-950 ${
-              presenting ? 'border-indigo-400 max-h-[60vh] w-full' : 'border-slate-700'
+              presenting ? 'border-indigo-400 max-h-[65vh] w-full' : person.audioEnabled ? 'border-emerald-500' : 'border-slate-700'
             }`}>
             <p className="sr-only">{describeTile(person, person.uid === uid, person.uid === ownerId, presenting)}</p>
             <div aria-hidden="true" className="absolute inset-0 grid place-content-center">

@@ -30,8 +30,10 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 // Contenedor de las pantallas privadas, con los márgenes del prototipo.
-const Page: React.FC<{ narrow?: boolean; children: React.ReactNode }> = ({ narrow, children }) => (
-  <div className={`${narrow ? 'max-w-4xl' : 'max-w-7xl'} mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8`}>{children}</div>
+const Page: React.FC<{ narrow?: boolean; wide?: boolean; children: React.ReactNode }> = ({ narrow, wide, children }) => (
+  <div className={`${narrow ? 'max-w-4xl' : wide ? 'max-w-[1680px]' : 'max-w-7xl'} mx-auto w-full px-4 sm:px-6 lg:px-8 ${wide ? 'py-3 sm:py-5' : 'py-6 sm:py-8'}`}>
+    {children}
+  </div>
 );
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -148,7 +150,7 @@ export default function App() {
               path="/salas/:id"
               element={
                 <ProtectedRoute>
-                  <Page><Room /></Page>
+                  <Page wide><Room /></Page>
                 </ProtectedRoute>
               }
             />

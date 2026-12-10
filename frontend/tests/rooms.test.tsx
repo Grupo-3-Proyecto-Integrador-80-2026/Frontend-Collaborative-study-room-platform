@@ -554,3 +554,31 @@ describe('US-11 | historial de chat', () => {
     expect(visible()[0]).toBe('Mensaje 1');
   });
 });
+
+describe('US-14 | confirmación al salir de la sala', () => {
+  it('pide confirmación antes de salir, permite cancelar con Esc y vuelve al panel al confirmar', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(roomsApi, 'getById').mockResolvedValue({ success: true, room: older });
+    vi.spyOn(roomsApi, 'listMine').mockResolvedValue({ success: true, rooms: [older] });
+    vi.mocked(watchRoom).mockImplementation((_id, _user, events) => {
+      events.joined(vi.fn());
+      return () => {};
+    });
+
+    renderAt(`/salas/${older.id}`);
+    const leaveTrigger = await screen.findByRole('button', { name: 'Salir de la sala' });
+    await user.click(leaveTrigger);
+
+    const dialog = screen.getByRole('alertdialog', { name: '¿Salir de la sala?' });
+    expect(within(dialog).getByText(older.name)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(leaveTrigger).toHaveFocus();
+
+    await user.click(leaveTrigger);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Salir de la sala' }));
+    expect(await screen.findByRole('heading', { name: '¡Hola, Ana!' })).toBeInTheDocument();
+  });
+});
