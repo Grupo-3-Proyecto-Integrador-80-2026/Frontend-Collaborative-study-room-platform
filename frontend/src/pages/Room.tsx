@@ -203,52 +203,20 @@ function RoomView({ id }: { id: string }) {
   }
 
   return (
-    <div className="w-full">
+    <div className="flex flex-1 min-h-0 flex-col w-full bg-slate-950">
       <Toast message={toast} />
-      {notice && <Alert tone="success" className="mb-4">{notice}</Alert>}
-      {liveError && <ErrorBanner title="Se perdió la conexión con la sala." onRetry={retry}>
-        Conservamos tu borrador. Podrás enviar mensajes al reconectar.
-      </ErrorBanner>}
 
-      <div className="mb-2">
-        <nav aria-label="Ruta de navegación" className="text-xs text-slate-600 min-w-0">
-          <ol className="flex items-center gap-2">
-            <li>
-              <Link to="/panel" className="hover:text-indigo-700 underline-offset-2 hover:underline">
-                Panel
-              </Link>
-            </li>
-            <li aria-hidden="true">/</li>
-            <li aria-current="page" className="font-mono font-semibold text-slate-700 truncate">
-              {room.id}
-            </li>
-          </ol>
-        </nav>
-      </div>
-
-      {justCreated && (
-        <div
-          ref={createdRef}
-          tabIndex={-1}
-          role="status"
-          className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-2.5 text-sm text-emerald-800 font-medium"
-        >
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
-          <span>Sala «{room.name}» creada. Eres el anfitrión: comparte el ID de la sala para que tus compañeros puedan unirse.</span>
-        </div>
-      )}
-
-      <section aria-labelledby="room-title" className="bg-white rounded-2xl border border-slate-200 px-4 py-3 mb-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="bg-white border-b border-slate-200 px-4 sm:px-5 py-2.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <div className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 shrink-0">
+            <div className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 shrink-0">
               <ShieldCheck size={14} aria-hidden="true" />
               <span><span className="sr-only">Tu rol: </span>{isHost ? 'Anfitrión' : 'Participante'}</span>
             </div>
-            <h1 ref={titleRef} tabIndex={-1} id="room-title" className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
+            <h1 ref={titleRef} tabIndex={-1} id="room-title" className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
               {room.name}
             </h1>
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
               <span className="sr-only">ID de la sala</span>
               <span className="font-mono text-xs font-bold text-slate-800 break-all select-all">{room.id}</span>
             </div>
@@ -282,27 +250,49 @@ function RoomView({ id }: { id: string }) {
             </Button>
           </div>
         </div>
-      </section>
+      </header>
 
-      <div className={`grid items-start gap-4 lg:gap-5 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
-        <div className="min-w-0 rounded-2xl bg-slate-900">
+      {(notice || liveError || justCreated) && (
+        <div className="bg-slate-900 px-4 pt-3 shrink-0 space-y-2">
+          {notice && <Alert tone="success">{notice}</Alert>}
+          {liveError && (
+            <ErrorBanner title="Se perdió la conexión con la sala." onRetry={retry}>
+              Conservamos tu borrador. Podrás enviar mensajes al reconectar.
+            </ErrorBanner>
+          )}
+          {justCreated && (
+            <div
+              ref={createdRef}
+              tabIndex={-1}
+              role="status"
+              className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-2.5 text-sm text-emerald-800 font-medium"
+            >
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+              <span>Sala «{room.name}» creada. Eres el anfitrión: comparte el ID de la sala para que tus compañeros puedan unirse.</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className={`flex-1 min-h-0 grid grid-cols-1 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
+        <div className="min-w-0 min-h-0 flex flex-col bg-slate-950">
           {stage}
         </div>
-        <aside id="room-panel" hidden={!panelOpen} className="min-w-0">
-          <div role="group" aria-label="Vista de la sala" className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1">
+        <aside id="room-panel" hidden={!panelOpen} className={`min-w-0 min-h-0 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 ${panelOpen ? 'flex flex-col' : 'hidden'}`}>
+          <div role="group" aria-label="Vista de la sala" className="p-2.5 border-b border-slate-200 bg-slate-50 grid grid-cols-2 gap-1.5 shrink-0">
             <button aria-pressed={mobilePanel === 'chat'} onClick={() => setMobilePanel('chat')} aria-controls="room-chat"
-              className="flex min-h-11 items-center justify-center gap-1 rounded-lg text-sm aria-pressed:bg-white aria-pressed:text-indigo-700">
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
               <MessageSquare size={15} /> Chat
             </button>
             <button aria-pressed={mobilePanel === 'people'} onClick={() => setMobilePanel('people')} aria-controls="room-participants"
-              className="flex min-h-11 items-center justify-center gap-1 rounded-lg text-sm aria-pressed:bg-white aria-pressed:text-indigo-700">
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
               <Users size={15} /> Participantes ({people.length})
             </button>
           </div>
           <RoomChat uid={uid} visibleOnMobile={mobilePanel === 'chat'} {...chat} />
-          <section id="room-participants" hidden={mobilePanel !== 'people'} className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="mb-4 flex items-center gap-2 font-bold"><Users size={18} className="text-indigo-600" />Participantes ({people.length})</h2>
-            <ul className="space-y-3">
+          <section id="room-participants" hidden={mobilePanel !== 'people'} className={`flex-1 min-h-0 overflow-y-auto bg-white p-4 ${mobilePanel === 'people' ? 'flex flex-col' : 'hidden'}`}>
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900"><Users size={17} className="text-indigo-600" />Participantes ({people.length})</h2>
+            <ul className="space-y-2.5">
               {people.map(person => <li key={person.uid} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 {person.avatarUrl ? <img src={person.avatarUrl} alt="" className="size-10 rounded-full object-cover" /> :
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 font-bold text-indigo-800">{person.displayName[0]}</span>}

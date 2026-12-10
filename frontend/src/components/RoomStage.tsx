@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Mic, MicOff, MonitorOff, MonitorUp, ShieldAlert, ShieldCheck, Video, VideoOff } from 'lucide-react';
+import { Mic, MicOff, MonitorOff, MonitorUp, ShieldAlert, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
 import type { Participant } from '../services/roomEvents';
 import type { Medium } from '../services/roomCall';
 
@@ -118,11 +118,12 @@ export function RoomStage({
     ? [presenter, ...people.filter(person => person.uid !== presenter.uid)]
     : people;
 
-  return <section aria-label="Entorno de sala" className="room-stage min-w-0 self-start overflow-hidden rounded-2xl bg-slate-950 text-white">
-    <header className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 px-5 py-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="flex items-center gap-2 font-bold"><Video size={18} className="text-indigo-300" aria-hidden="true" />Entorno de sala</h2>
-        <span role="status" className="text-xs text-slate-200">{unavailable ? 'Conexión interrumpida' : connected
+  return <section aria-label="Entorno de sala" className="room-stage flex-1 min-w-0 min-h-0 flex flex-col bg-slate-950 text-white">
+    <header className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pt-3 pb-1 shrink-0">
+      <div className="flex items-center gap-2 text-xs text-slate-300">
+        <h2 className="sr-only">Entorno de sala</h2>
+        <Users size={15} className="text-slate-400 shrink-0" aria-hidden="true" />
+        <span role="status">{unavailable ? 'Conexión interrumpida' : connected
           ? `${people.length} ${people.length === 1 ? 'persona conectada' : 'personas conectadas'}` : 'Conectando…'}</span>
       </div>
       {presenter && (
@@ -133,95 +134,103 @@ export function RoomStage({
       )}
     </header>
 
-    {permissionDenied && (
-      <div role="alert" className="m-4 rounded-2xl border border-amber-500/60 bg-slate-900/95 p-6 text-center shadow-lg">
-        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-amber-500/40 bg-amber-950 text-amber-300" aria-hidden="true">
-          <ShieldAlert size={24} />
-        </div>
-        <h3 className="text-base sm:text-lg font-bold text-white">
-          Permisos de cámara o micrófono denegados
-        </h3>
-        <p className="mx-auto mt-2 max-w-lg text-sm text-slate-200 [text-wrap:pretty]">
-          El navegador bloqueó el acceso a tu {permissionDenied === 'audio' ? 'micrófono' : 'cámara'}. Concede los permisos en la barra del navegador o continúa sin cámara ni micrófono.
-        </p>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-          {onRetryPermission && (
-            <button type="button" onClick={onRetryPermission}
-              className="min-h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
-              Volver a solicitar permisos
-            </button>
-          )}
-          {onDismissPermission && (
-            <button type="button" onClick={onDismissPermission}
-              className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-slate-500 bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
-              <VideoOff size={16} aria-hidden="true" />
-              <span>Continuar sin cámara ni micrófono</span>
-            </button>
-          )}
-        </div>
-      </div>
-    )}
-
-    {screenError && (
-      <div role="alert" className="m-4 rounded-2xl border border-rose-500/60 bg-slate-900/95 p-6 text-center shadow-lg">
-        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-rose-500/40 bg-rose-950 text-rose-300" aria-hidden="true">
-          <MonitorOff size={24} />
-        </div>
-        <h3 className="text-base sm:text-lg font-bold text-white">No se puede compartir pantalla</h3>
-        <p className="mx-auto mt-2 max-w-lg text-sm text-slate-200 [text-wrap:pretty]">{screenError}</p>
-        {onDismissScreenError && (
-          <div className="mt-5 flex justify-center">
-            <button type="button" onClick={onDismissScreenError}
-              className="min-h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
-              Volver a la sala
-            </button>
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 sm:px-6 py-2 overflow-y-auto">
+      {permissionDenied && (
+        <div role="alert" className="mb-4 w-full max-w-xl rounded-2xl border border-amber-500/60 bg-slate-900/95 p-6 text-center shadow-lg">
+          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-amber-500/40 bg-amber-950 text-amber-300" aria-hidden="true">
+            <ShieldAlert size={24} />
           </div>
-        )}
-      </div>
-    )}
+          <h3 className="text-base sm:text-lg font-bold text-white">
+            Permisos de cámara o micrófono denegados
+          </h3>
+          <p className="mx-auto mt-2 max-w-lg text-sm text-slate-200 [text-wrap:pretty]">
+            El navegador bloqueó el acceso a tu {permissionDenied === 'audio' ? 'micrófono' : 'cámara'}. Concede los permisos en la barra del navegador o continúa sin cámara ni micrófono.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            {onRetryPermission && (
+              <button type="button" onClick={onRetryPermission}
+                className="min-h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
+                Volver a solicitar permisos
+              </button>
+            )}
+            {onDismissPermission && (
+              <button type="button" onClick={onDismissPermission}
+                className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-slate-500 bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
+                <VideoOff size={16} aria-hidden="true" />
+                <span>Continuar sin cámara ni micrófono</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-    <ul className="room-tiles grid gap-3 p-4" data-many={people.length > 4} data-has-presenter={Boolean(presenter) || undefined} aria-label="Cuadrícula de participantes">
-      {orderedPeople.map(person => {
-        const presenting = person.uid === presenterUid || Boolean(person.screenSharing);
-        return (
-          <li key={person.uid} data-presenter={presenting || undefined}
-            className={`relative isolate aspect-video overflow-hidden rounded-xl border bg-gradient-to-br from-slate-800 to-slate-950 ${
-              presenting ? 'border-indigo-400 max-h-[65vh] w-full' : person.audioEnabled ? 'border-emerald-500' : 'border-slate-700'
-            }`}>
-            <p className="sr-only">{describeTile(person, person.uid === uid, person.uid === ownerId, presenting)}</p>
-            <div aria-hidden="true" className="absolute inset-0 grid place-content-center">
-              <span aria-hidden="true" className="mx-auto grid size-14 place-items-center rounded-full border border-indigo-400 bg-indigo-600 font-bold">
-                {person.displayName.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
-              </span>
-              <span className="mt-1 text-center text-xs text-slate-300">
-                {presenting ? 'Presentando pantalla' : person.videoEnabled ? 'Cámara activa' : 'Cámara apagada'}
-              </span>
+      {screenError && (
+        <div role="alert" className="mb-4 w-full max-w-xl rounded-2xl border border-rose-500/60 bg-slate-900/95 p-6 text-center shadow-lg">
+          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-rose-500/40 bg-rose-950 text-rose-300" aria-hidden="true">
+            <MonitorOff size={24} />
+          </div>
+          <h3 className="text-base sm:text-lg font-bold text-white">No se puede compartir pantalla</h3>
+          <p className="mx-auto mt-2 max-w-lg text-sm text-slate-200 [text-wrap:pretty]">{screenError}</p>
+          {onDismissScreenError && (
+            <div className="mt-5 flex justify-center">
+              <button type="button" onClick={onDismissScreenError}
+                className="min-h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer">
+                Volver a la sala
+              </button>
             </div>
-            {media?.(person)}
-            <div aria-hidden="true" className="absolute left-2 top-2 flex flex-wrap gap-1.5">
-              {person.uid === ownerId && (
-                <span className="inline-flex items-center gap-1 rounded bg-slate-950/90 px-2 py-1 text-xs text-indigo-200">
-                  <ShieldCheck size={12} /> Anfitrión
+          )}
+        </div>
+      )}
+
+      <ul
+        className="room-tiles w-full mx-auto grid gap-3"
+        data-many={people.length > 4}
+        data-has-presenter={Boolean(presenter) || undefined}
+        aria-label="Cuadrícula de participantes"
+      >
+        {orderedPeople.map(person => {
+          const presenting = person.uid === presenterUid || Boolean(person.screenSharing);
+          return (
+            <li key={person.uid} data-presenter={presenting || undefined}
+              className={`relative isolate aspect-video overflow-hidden rounded-xl border bg-gradient-to-br from-slate-800 to-slate-950 ${
+                presenting ? 'border-indigo-400 max-h-[58dvh] w-full' : person.audioEnabled ? 'border-emerald-500' : 'border-slate-700'
+              }`}>
+              <p className="sr-only">{describeTile(person, person.uid === uid, person.uid === ownerId, presenting)}</p>
+              <div aria-hidden="true" className="absolute inset-0 grid place-content-center">
+                <span aria-hidden="true" className="mx-auto grid size-14 place-items-center rounded-full border border-indigo-400 bg-indigo-600 font-bold">
+                  {person.displayName.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
                 </span>
-              )}
-              {presenting && (
-                <span className="inline-flex items-center gap-1 rounded bg-indigo-700/95 px-2 py-1 text-xs font-semibold text-white">
-                  <MonitorUp size={12} /> Presentando
+                <span className="mt-1 text-center text-xs text-slate-300">
+                  {presenting ? 'Presentando pantalla' : person.videoEnabled ? 'Cámara activa' : 'Cámara apagada'}
                 </span>
-              )}
-            </div>
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-1 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent px-3 pb-2 pt-5">
-              <strong className="min-w-0 truncate text-sm">{person.displayName}{person.uid === uid && ' (tú)'}</strong>
-              <MediaBadges {...person} />
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+              </div>
+              {media?.(person)}
+              <div aria-hidden="true" className="absolute left-2 top-2 flex flex-wrap gap-1.5">
+                {person.uid === ownerId && (
+                  <span className="inline-flex items-center gap-1 rounded bg-slate-950/90 px-2 py-1 text-xs text-indigo-200">
+                    <ShieldCheck size={12} /> Anfitrión
+                  </span>
+                )}
+                {presenting && (
+                  <span className="inline-flex items-center gap-1 rounded bg-indigo-700/95 px-2 py-1 text-xs font-semibold text-white">
+                    <MonitorUp size={12} /> Presentando
+                  </span>
+                )}
+              </div>
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-1 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent px-3 pb-2 pt-5">
+                <strong className="min-w-0 truncate text-sm">{person.displayName}{person.uid === uid && ' (tú)'}</strong>
+                <MediaBadges {...person} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {connected && people.length === 1 && <p className="mt-3 text-sm text-slate-300 text-center">Solo estás tú. Comparte el ID para invitar a alguien.</p>}
+    </div>
+
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true"><span key={notice.id}>{notice.text}</span></p>
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true"><span key={mediaNotice.id}>{mediaNotice.text}</span></p>
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true"><span key={presenterNotice.id}>{presenterNotice.text}</span></p>
-    {connected && people.length === 1 && <p className="px-5 pb-3 text-sm text-slate-300">Solo estás tú. Comparte el ID para invitar a alguien.</p>}
     {controls}
   </section>;
 }

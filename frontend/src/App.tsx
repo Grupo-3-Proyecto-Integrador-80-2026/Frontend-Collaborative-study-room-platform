@@ -42,9 +42,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const [logoutError, setLogoutError] = React.useState(false);
 
+  const isRoom = /^\/salas\/[^/]+$/.test(location.pathname);
   const currentPage =
     PAGE_TITLES[location.pathname] ||
-    (/^\/salas\/[^/]+$/.test(location.pathname) ? 'Sala' : 'Página no encontrada');
+    (isRoom ? 'Sala' : 'Página no encontrada');
 
   React.useEffect(() => {
     document.title = `${currentPage} · ${APP_NAME}`;
@@ -63,7 +64,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+    <div className={`${isRoom ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-screen'} flex flex-col bg-slate-50 text-slate-800`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-indigo-600 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg"
@@ -71,21 +72,30 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         Saltar al contenido principal
       </a>
 
-      <AppHeader
-        firebaseUser={firebaseUser}
-        profile={profile}
-        isLoggingOut={isLoggingOut}
-        logoutError={logoutError}
-        onLogout={handleLogout}
-      />
+      {!isRoom && (
+        <AppHeader
+          firebaseUser={firebaseUser}
+          profile={profile}
+          isLoggingOut={isLoggingOut}
+          logoutError={logoutError}
+          onLogout={handleLogout}
+        />
+      )}
 
-      {/* Cada pantalla define su propio contenedor (Inicio ocupa todo el ancho). */}
-      <main id="main-content" tabIndex={-1} className="flex-1 w-full outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={isRoom ? 'flex-1 min-h-0 w-full flex flex-col outline-none' : 'flex-1 w-full outline-none'}
+      >
         {children}
       </main>
 
-      <AppFooter isLoggedIn={Boolean(firebaseUser)} isLoggingOut={isLoggingOut} onLogout={handleLogout} />
-      <MobileBottomNav isLoggedIn={Boolean(firebaseUser)} isLoggingOut={isLoggingOut} onLogout={handleLogout} />
+      {!isRoom && (
+        <>
+          <AppFooter isLoggedIn={Boolean(firebaseUser)} isLoggingOut={isLoggingOut} onLogout={handleLogout} />
+          <MobileBottomNav isLoggedIn={Boolean(firebaseUser)} isLoggingOut={isLoggingOut} onLogout={handleLogout} />
+        </>
+      )}
     </div>
   );
 };
@@ -150,7 +160,7 @@ export default function App() {
               path="/salas/:id"
               element={
                 <ProtectedRoute>
-                  <Page wide><Room /></Page>
+                  <Room />
                 </ProtectedRoute>
               }
             />
