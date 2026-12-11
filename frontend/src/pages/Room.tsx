@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff, X } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
@@ -17,6 +17,7 @@ import { useCopyRoomId } from '../hooks/useCopyRoomId';
 import { Button } from '../components/ui/Button';
 import { Toast } from '../components/ui/Toast';
 import { ErrorBanner, LoadingBanner } from '../components/ui/StatusBanner';
+import { useSpeakingUsers } from '../hooks/useSpeakingUsers';
 
 type LoadState = 'loading' | 'connecting' | 'ready' | 'not-found' | 'forbidden' | 'error' | 'realtime-error';
 
@@ -54,13 +55,30 @@ function RoomView({ id }: { id: string }) {
   const createdRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const deletingHere = useRef(false);
-  const justCreated = Boolean(isHost && location.state?.justCreated && !notice);
   const room = { id, name };
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const cancelLeaveRef = useRef<HTMLButtonElement>(null);
   const leaveDeleted = (host: boolean) => navigate('/panel', { replace: true,
     state: host ? { roomNotice: `Sala «${name}» eliminada.` } : { deletedByHost: name } });
   const onDeletedEvent = useEffectEvent(leaveDeleted);
+  const [showCreated, setShowCreated] = useState(() => Boolean(location.state?.justCreated));
+  const justCreated = Boolean(isHost && showCreated && !notice);
+
+  useEffect(() => {
+    if (location.state?.justCreated) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
+
+  useEffect(() => {
+    if (!justCreated) return;
+    const timer = window.setTimeout(() => {
+      const hadFocus = createdRef.current?.contains(document.activeElement);
+      setShowCreated(false);
+      if (hadFocus) titleRef.current?.focus();
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [justCreated]);
 
   useEffect(() => {
     if (!firebaseUser || !isRoomId(id)) return;
@@ -129,6 +147,7 @@ function RoomView({ id }: { id: string }) {
     username: member === uid ? profile?.username ?? '' : '', avatarUrl: null,
     audioEnabled: false, videoEnabled: false, screenSharing: member === presenterUid,
   });
+  const speakingUids = useSpeakingUsers(media.streams, people);
   const presenterName = presenterUid
     ? people.find(person => person.uid === presenterUid)?.displayName
     : undefined;
@@ -137,6 +156,7 @@ function RoomView({ id }: { id: string }) {
     uid={uid}
     ownerId={ownerId}
     presenterUid={presenterUid}
+    speakingUids={speakingUids}
     connected={chat.connected}
     unavailable={liveError}
     permissionDenied={media.permissionDenied}
@@ -187,7 +207,8 @@ function RoomView({ id }: { id: string }) {
   }
 
   if (loadState === 'not-found' || loadState === 'forbidden') {
-    return (
+  return (
+    <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
       <section aria-labelledby="room-missing" className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 text-center w-full">
         <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto mb-4" aria-hidden="true">
           <SearchX className="w-7 h-7" />
@@ -203,6 +224,7 @@ function RoomView({ id }: { id: string }) {
           <span>Volver al panel</span>
         </Link>
       </section>
+    </div>
     );
   }
 
@@ -257,8 +279,8 @@ function RoomView({ id }: { id: string }) {
       </header>
 
       {(notice || liveError || justCreated) && (
-        <div className="bg-slate-900 px-4 pt-3 shrink-0 space-y-2">
-          {notice && <Alert tone="success">{notice}</Alert>}
+        <div className="bg-slate-950 px-4 pt-3 shrink-0 space-y-2">
+          {notice && <Alert tone="success" onDismiss={() => setNotice('')}>{notice}</Alert>}
           {liveError && (
             <ErrorBanner title="Se perdió la conexión con la sala." onRetry={retry}>
               Conservamos tu borrador. Podrás enviar mensajes al reconectar.
@@ -269,10 +291,23 @@ function RoomView({ id }: { id: string }) {
               ref={createdRef}
               tabIndex={-1}
               role="status"
-              className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-2.5 text-sm text-emerald-800 font-medium"
+              className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-3 text-sm text-emerald-800 font-medium"
             >
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
-              <span>Sala «{room.name}» creada. Eres el anfitrión: comparte el ID de la sala para que tus compañeros puedan unirse.</span>
+              <div className="flex items-start sm:items-center gap-2.5">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>Sala «{room.name}» creada. Eres el anfitrión: comparte el ID de la sala para que tus compañeros puedan unirse.</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar aviso"
+                onClick={() => {
+                  setShowCreated(false);
+                  titleRef.current?.focus();
+                }}
+                className="min-h-11 min-w-11 -m-1.5 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           )}
         </div>

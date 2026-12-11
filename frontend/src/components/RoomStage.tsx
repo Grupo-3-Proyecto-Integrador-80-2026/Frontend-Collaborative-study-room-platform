@@ -99,11 +99,12 @@ export function MediaBadges({ audioEnabled, videoEnabled }: Pick<Participant, 'a
 }
 
 export function RoomStage({
-  people, uid, ownerId, presenterUid = null, connected, unavailable,
+  people, uid, ownerId, presenterUid = null, speakingUids, connected, unavailable,
   permissionDenied = null, onRetryPermission, onDismissPermission,
   screenError = null, onDismissScreenError, media, controls,
 }: {
   people: Participant[]; uid: string; ownerId: string; presenterUid?: string | null;
+  speakingUids?: Set<string>;
   connected: boolean; unavailable: boolean;
   permissionDenied?: Medium | null; onRetryPermission?: () => void; onDismissPermission?: () => void;
   screenError?: string | null; onDismissScreenError?: () => void;
@@ -191,10 +192,11 @@ export function RoomStage({
       >
         {orderedPeople.map(person => {
           const presenting = person.uid === presenterUid || Boolean(person.screenSharing);
+          const isSpeaking = speakingUids ? speakingUids.has(person.uid) : person.audioEnabled;
           return (
             <li key={person.uid} data-presenter={presenting || undefined}
               className={`relative isolate aspect-video overflow-hidden rounded-xl border bg-gradient-to-br from-slate-800 to-slate-950 ${
-                presenting ? 'border-indigo-400 max-h-[58dvh] w-full' : person.audioEnabled ? 'border-emerald-500' : 'border-slate-700'
+                presenting ? 'border-indigo-400 max-h-[58dvh] w-full' : isSpeaking ? 'border-emerald-500' : 'border-slate-700'
               }`}>
               <p className="sr-only">{describeTile(person, person.uid === uid, person.uid === ownerId, presenting)}</p>
               <div aria-hidden="true" className="absolute inset-0 grid place-content-center">
