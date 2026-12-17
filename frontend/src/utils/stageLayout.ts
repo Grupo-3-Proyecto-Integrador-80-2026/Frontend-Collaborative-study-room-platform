@@ -35,7 +35,8 @@ export function fitGrid(count: number, width: number, height: number, gap: numbe
     const cellW = (width - gap * (cols - 1)) / cols;
     const cellH = (height - gap * (rows - 1)) / rows;
     if (cellW <= 0 || cellH <= 0) continue;
-    const ratio = clamp(cellW / cellH, TALL, WIDE);
+    // En escenarios horizontales los recuadros no pasan de 4:3, como en Meet; en verticales pueden llegar a 3:4.
+    const ratio = clamp(cellW / cellH, width >= height ? 4 / 3 : TALL, WIDE);
     let w = cellW;
     let h = cellW / ratio;
     if (h > cellH) { h = cellH; w = cellH * ratio; }

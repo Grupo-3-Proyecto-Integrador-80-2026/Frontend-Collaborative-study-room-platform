@@ -22,7 +22,7 @@ interface Props {
 const clock = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' });
 const day = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' });
 
-export function RoomChat({ messages, liveCount, latestLive, history, uid, visibleOnMobile, connected, draft, setDraft, submit, retry }: Props) {
+export function RoomChat({ messages, liveCount, history, uid, visibleOnMobile, connected, draft, setDraft, submit, retry }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const firstRow = useRef<{ element: HTMLElement; top: number } | null>(null);
   // Solo los mensajes en vivo cuentan para «Mensajes nuevos», nunca una página anterior.
@@ -70,10 +70,6 @@ export function RoomChat({ messages, liveCount, latestLive, history, uid, visibl
           : messages.length > 0 && <p>Este es el inicio de la conversación</p>}
       </div>
       <p className="sr-only" role="status">{history.phase === 'loading-older' ? 'Cargando mensajes anteriores…' : history.notice}</p>
-      {/* Los lotes se anuncian con un resumen, no leyendo hasta 50 mensajes seguidos. */}
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {latestLive && !latestLive.status && <span key={latestLive.id}>{latestLive.authorName}: {latestLive.text}</span>}
-      </div>
       <div ref={viewport} role="log" aria-live="off" aria-label="Mensajes del chat" tabIndex={0}
         onScroll={e => {
           const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;

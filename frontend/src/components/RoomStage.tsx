@@ -123,7 +123,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 export function RoomStage({
   people, uid, ownerId, presenterUid = null, speakingUids, connected, unavailable,
   permissionDenied = null, onRetryPermission, onDismissPermission,
-  screenError = null, onDismissScreenError, onShowParticipants, media, controls,
+  screenError = null, onDismissScreenError, onShowParticipants, obscured = false, media, controls,
 }: {
   people: Participant[]; uid: string; ownerId: string; presenterUid?: string | null;
   speakingUids?: Set<string>;
@@ -132,6 +132,8 @@ export function RoomStage({
   screenError?: string | null; onDismissScreenError?: () => void;
   /** Abre la lista de participantes desde el espacio «+N». */
   onShowParticipants?: () => void;
+  /** El panel de la sala la tapa (celular y tableta): nada de aquí recibe el foco, salvo los avisos. */
+  obscured?: boolean;
   media?: (person: Participant) => ReactNode; controls?: ReactNode;
 }) {
   const notice = usePresenceAnnouncement(people, uid);
@@ -153,7 +155,7 @@ export function RoomStage({
   const positioned = 'absolute transition-[left,top,width,height] duration-300 ease-out motion-reduce:transition-none';
 
   return <section aria-label="Entorno de sala" className="room-stage flex-1 min-w-0 min-h-0 flex flex-col bg-slate-950 text-white">
-    <header className="flex min-h-11 items-center justify-between gap-2 px-3 sm:px-4 pt-2 shrink-0">
+    <header inert={obscured} className="flex min-h-11 items-center justify-between gap-2 px-3 sm:px-4 pt-2 shrink-0">
       <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-slate-300">
         <h2 className="sr-only">Entorno de sala</h2>
         <Users size={15} className="text-slate-400 shrink-0" aria-hidden="true" />
@@ -182,7 +184,7 @@ export function RoomStage({
       )}
     </header>
 
-    <div ref={bodyRef} className="relative flex-1 min-h-0 mx-3 sm:mx-4 my-2">
+    <div ref={bodyRef} inert={obscured} className="relative flex-1 min-h-0 mx-3 sm:mx-4 my-2">
       <ul
         className={layout ? 'absolute inset-0' : 'grid gap-3 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]'}
         data-has-presenter={Boolean(presenter) || undefined}
@@ -233,9 +235,7 @@ export function RoomStage({
           <li style={place(layout.overflow.rect)} className={`${tileBase} ${positioned} border-slate-600`}>
             <button type="button" onClick={onShowParticipants}
               className="size-full grid place-content-center justify-items-center gap-1 p-2 text-white hover:bg-slate-800/80 transition-colors cursor-pointer">
-              <span aria-hidden="true" className="tile-avatar grid place-items-center rounded-full border border-slate-500 bg-slate-800 font-bold">
-                +{layout.overflow.count}
-              </span>
+              <span aria-hidden="true" className="text-lg font-bold leading-none">+{layout.overflow.count}</span>
               <span className="text-xs font-semibold">Ver a todos<span className="sr-only"> ({layout.overflow.count} participantes más)</span></span>
             </button>
           </li>
@@ -296,6 +296,6 @@ export function RoomStage({
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true"><span key={notice.id}>{notice.text}</span></p>
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true"><span key={mediaNotice.id}>{mediaNotice.text}</span></p>
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true"><span key={presenterNotice.id}>{presenterNotice.text}</span></p>
-    {controls}
+    <div inert={obscured} className="contents">{controls}</div>
   </section>;
 }

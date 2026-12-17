@@ -3,15 +3,19 @@ import { Link } from 'react-router-dom';
 import { LogOut, Mic, MicOff, MonitorOff, MonitorUp, Play, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import type { RoomCall, idleCall } from '../services/roomCall';
 
-export function CallMedia({ stream, local, camera, sharing = false, name }: {
+export function CallMedia({ stream, local, camera, sharing = false, name, silenced: silencedProp, onSilencedChange }: {
   stream: MediaStream; local: boolean; camera: boolean; sharing?: boolean; name: string;
+  /** Silencio controlado desde la sala, para que también funcione desde la lista de participantes. */
+  silenced?: boolean; onSilencedChange?: (silenced: boolean) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [blocked, setBlocked] = useState(false);
   const blockedRef = useRef(false);
   // Silenciar a otra persona solo afecta a quien escucha; su micrófono sigue igual para el resto.
-  const [silenced, setSilenced] = useState(false);
+  const [silencedLocal, setSilencedLocal] = useState(false);
+  const silenced = silencedProp ?? silencedLocal;
+  const toggleSilenced = () => (onSilencedChange ? onSilencedChange(!silenced) : setSilencedLocal(value => !value));
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.muted = silenced;
@@ -66,7 +70,7 @@ export function CallMedia({ stream, local, camera, sharing = false, name }: {
       className={`absolute inset-0 size-full ${sharing ? 'object-contain bg-slate-950' : 'object-cover'} ${showVideo ? '' : 'opacity-0'}`} />
     {!local && <audio ref={audioRef} autoPlay aria-label={`Audio de ${name}`} />}
     {!local && <button type="button" aria-pressed={silenced} aria-label={`Silenciar a ${name}`}
-      title={silenced ? `Volver a escuchar a ${name}` : `Silenciar a ${name}`} onClick={() => setSilenced(value => !value)}
+      title={silenced ? `Volver a escuchar a ${name}` : `Silenciar a ${name}`} onClick={toggleSilenced}
       className={`tile-action absolute right-2 top-2 z-20 grid size-10 place-items-center rounded-full border transition-colors cursor-pointer ${silenced ? 'border-rose-400 bg-rose-900 text-rose-50 hover:bg-rose-800' : 'border-slate-500 bg-slate-950/80 text-white hover:bg-slate-800'}`}>
       {silenced ? <VolumeX className="size-[45%]" aria-hidden="true" /> : <Volume2 className="size-[45%]" aria-hidden="true" />}
     </button>}

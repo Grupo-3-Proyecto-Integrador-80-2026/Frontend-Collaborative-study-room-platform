@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, SearchX, ShieldCheck, Users, Video, VideoOff, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, SearchX, ShieldCheck, Users, Video, VideoOff, Volume2, VolumeX, X } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
@@ -27,6 +27,11 @@ const backLink =
 /** Celular y tableta: el panel de la sala se abre encima de la llamada en vez de al lado. */
 const narrowQuery = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   ? window.matchMedia('(max-width: 1023.98px)') : null);
+const subscribeNarrow = (notify: () => void) => {
+  const query = narrowQuery();
+  query?.addEventListener('change', notify);
+  return () => query?.removeEventListener('change', notify);
+};
 
 export default function Room() {
   const { id = '' } = useParams();
@@ -52,6 +57,14 @@ function RoomView({ id }: { id: string }) {
   const [panelTab, setPanelTab] = useState<'chat' | 'people'>('chat');
   // En computador el panel arranca abierto al lado; en celular y tableta se abre encima, a pedido.
   const [panelOpen, setPanelOpen] = useState(() => !narrowQuery()?.matches);
+  const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery()?.matches ?? false, () => false);
+  // Silenciar a alguien solo afecta a quien escucha; vive aquí para usarlo desde el recuadro y desde la lista.
+  const [silencedUids, setSilencedUids] = useState<ReadonlySet<string>>(() => new Set());
+  const setSilenced = (personUid: string, value: boolean) => setSilencedUids(previous => {
+    const next = new Set(previous);
+    if (value) next.add(personUid); else next.delete(personUid);
+    return next;
+  });
   const chatButtonRef = useRef<HTMLButtonElement>(null);
   const peopleButtonRef = useRef<HTMLButtonElement>(null);
   const panelCloseRef = useRef<HTMLButtonElement>(null);
@@ -218,9 +231,11 @@ function RoomView({ id }: { id: string }) {
     screenError={media.screenError}
     onDismissScreenError={() => call?.dismissScreenError()}
     onShowParticipants={() => openPanel('people')}
+    obscured={panelOpen && narrow}
     media={person => {
       const stream = media.streams.get(person.uid);
-      return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} sharing={person.uid === presenterUid} name={person.displayName} />;
+      return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} sharing={person.uid === presenterUid} name={person.displayName}
+        silenced={silencedUids.has(person.uid)} onSilencedChange={value => setSilenced(person.uid, value)} />;
     }}
     controls={chat.connected ? (
       <CallControls
@@ -289,7 +304,7 @@ function RoomView({ id }: { id: string }) {
     <div className="flex flex-1 min-h-0 flex-col w-full bg-slate-950">
       <Toast message={toast} />
 
-      <header className="bg-white border-b border-slate-200 px-3 sm:px-5 py-2 shrink-0">
+      <header className="relative z-40 bg-white border-b border-slate-200 px-3 sm:px-5 py-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 p-1.5 sm:px-2.5 sm:py-1 text-xs font-semibold text-indigo-700"
@@ -363,6 +378,11 @@ function RoomView({ id }: { id: string }) {
         </div>
       )}
 
+      {/* Fuera del panel: los mensajes nuevos se anuncian aunque el chat esté cerrado (US-15, escenario 3).
+          Los lotes se anuncian con un resumen, no leyendo hasta 50 mensajes seguidos. */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {chat.latestLive && !chat.latestLive.status && <span key={chat.latestLive.id}>{chat.latestLive.authorName}: {chat.latestLive.text}</span>}
+      </div>
       <div className="relative flex flex-1 min-h-0">
         <div className="flex min-w-0 min-h-0 flex-1 flex-col bg-slate-950">
           {stage}
@@ -408,6 +428,15 @@ function RoomView({ id }: { id: string }) {
                 <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person.displayName}{person.uid === uid && ' (tú)'}</p>
                   <p className="truncate text-xs text-slate-600">{person.username && `@${person.username}`}{person.uid === ownerId && ' · Anfitrión'}</p></div>
                 <ParticipantIcons {...person} />
+                {person.uid !== uid && media.streams.has(person.uid) && (
+                  <button type="button" aria-pressed={silencedUids.has(person.uid)} aria-label={`Silenciar a ${person.displayName}`}
+                    title={silencedUids.has(person.uid) ? `Volver a escuchar a ${person.displayName}` : `Silenciar a ${person.displayName}`}
+                    onClick={() => setSilenced(person.uid, !silencedUids.has(person.uid))}
+                    className={`grid size-9 shrink-0 place-items-center rounded-full border transition-colors cursor-pointer ${silencedUids.has(person.uid)
+                      ? 'border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}>
+                    {silencedUids.has(person.uid) ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+                  </button>
+                )}
               </li>)}
             </ul>
           </section>
