@@ -196,7 +196,9 @@ function RoomView({ id }: { id: string }) {
   };
   const closePanel = () => {
     setPanelOpen(false);
-    (panelTab === 'chat' ? chatButtonRef : peopleButtonRef).current?.focus();
+    // Se espera a que la llamada deje de estar inerte para devolver el foco al botón que abrió el panel.
+    const opener = (panelTab === 'chat' ? chatButtonRef : peopleButtonRef).current;
+    requestAnimationFrame(() => opener?.focus());
   };
   const panelToggles = <>
     <button ref={chatButtonRef} type="button" aria-pressed={chatVisible} aria-controls="room-panel"
