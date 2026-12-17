@@ -22,7 +22,7 @@ interface Props {
 const clock = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' });
 const day = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' });
 
-export function RoomChat({ messages, liveCount, latestLive, history, uid, visibleOnMobile, connected, draft, setDraft, submit, retry }: Props) {
+export function RoomChat({ messages, liveCount, history, uid, visibleOnMobile, connected, draft, setDraft, submit, retry }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const firstRow = useRef<{ element: HTMLElement; top: number } | null>(null);
   // Solo los mensajes en vivo cuentan para «Mensajes nuevos», nunca una página anterior.
@@ -70,17 +70,13 @@ export function RoomChat({ messages, liveCount, latestLive, history, uid, visibl
           : messages.length > 0 && <p>Este es el inicio de la conversación</p>}
       </div>
       <p className="sr-only" role="status">{history.phase === 'loading-older' ? 'Cargando mensajes anteriores…' : history.notice}</p>
-      {/* Los lotes se anuncian con un resumen, no leyendo hasta 50 mensajes seguidos. */}
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {latestLive && !latestLive.status && <span key={latestLive.id}>{latestLive.authorName}: {latestLive.text}</span>}
-      </div>
       <div ref={viewport} role="log" aria-live="off" aria-label="Mensajes del chat" tabIndex={0}
         onScroll={e => {
           const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
           const atEnd = scrollHeight - scrollTop - clientHeight <= 16;
           setReadCount(previous => atEnd ? null : previous ?? liveCount);
         }}
-        className="relative h-[48dvh] lg:h-auto lg:flex-1 lg:min-h-0 overflow-y-auto [overflow-anchor:none] overscroll-contain p-4 bg-slate-50/70">
+        className="relative flex-1 min-h-0 overflow-y-auto [overflow-anchor:none] overscroll-contain p-4 bg-slate-50/70">
         {!messages.length && history.phase === 'ready' && <p className="text-center text-sm text-slate-600 py-8">Aún no hay mensajes en esta sala. Escribe el primero para empezar la conversación.</p>}
         <ul className="space-y-3.5">
           {messages.map((message, index) => {

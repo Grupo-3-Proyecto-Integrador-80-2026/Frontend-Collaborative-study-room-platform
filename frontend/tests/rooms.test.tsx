@@ -412,6 +412,20 @@ describe('US-10 | chat de la sala', () => {
     expect(input).toHaveFocus();
   });
 
+  it('anuncia los mensajes nuevos con el panel cerrado y los cuenta en el botón Chat (US-15)', async () => {
+    const { user, events } = await openChat();
+    await user.click(screen.getByRole('button', { name: 'Cerrar panel' }));
+    expect(screen.queryByRole('textbox', { name: 'Escribe un mensaje' })).not.toBeInTheDocument();
+    act(() => events.messageReceived(message));
+    const announcement = screen.getByText('Luis Díaz: ¿Estudiamos?');
+    expect(announcement.closest('[aria-live="polite"]')).toBeInTheDocument();
+    expect(announcement.closest('[hidden]')).toBeNull();
+    const chatButton = screen.getByRole('button', { name: 'Chat 1 mensaje nuevo' });
+    await user.click(chatButton);
+    expect(screen.getByRole('textbox', { name: 'Escribe un mensaje' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Chat' }).find(b => b.getAttribute('aria-controls') === 'room-panel')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('anuncia solo mensajes de la sala, sin duplicar ni mover el foco; respeta a quien lee arriba', async () => {
     const { user, input, events } = await openChat();
     const log = screen.getByRole('log');

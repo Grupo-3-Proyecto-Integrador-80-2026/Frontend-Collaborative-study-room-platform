@@ -2,31 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
-.room-stage { container-type: inline-size; }
-.room-tiles {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: min(100%, calc((100dvh - 16rem) * 16 / 9));
+/* Barra de la sala: los textos de los botones solo aparecen si caben todos en una fila. */
+.room-controls { container-type: inline-size; }
+.room-control-label { display: none; }
+@container (min-width: 62rem) { .room-control-label { display: inline; } }
+
+/* Sala tipo Meet: cada recuadro escala su contenido según su propio tamaño (container queries). */
+.room-tile { container-type: size; }
+.room-tile .tile-avatar {
+  width: clamp(2rem, 30cqmin, 5rem);
+  height: clamp(2rem, 30cqmin, 5rem);
+  font-size: clamp(0.75rem, 10cqmin, 1.25rem);
 }
-.room-tiles[data-single="true"] {
-  max-width: min(56rem, calc((100dvh - 17rem) * 16 / 9));
+.room-tile .tile-name { font-size: clamp(0.75rem, 6cqmin, 0.875rem); }
+.room-tile .tile-chip { height: 1.5rem; padding-inline: 0.375rem; font-size: 0.75rem; }
+.room-tile .tile-chip-icon { width: 0.875rem; height: 0.875rem; flex-shrink: 0; }
+.room-tile .tile-action { width: clamp(2rem, 16cqmin, 2.75rem); height: clamp(2rem, 16cqmin, 2.75rem); }
+/* Recuadros angostos o bajos (miniaturas): solo íconos; el lector sigue leyendo el estado completo. */
+@container (max-width: 15rem) {
+  .room-tile .tile-wide-only { display: none; }
+  .room-tile .tile-chip { width: 1.5rem; padding-inline: 0; justify-content: center; }
 }
-.room-tiles > li[data-presenter="true"] {
-  grid-column: 1 / -1;
+@container (max-height: 8rem) {
+  .room-tile .tile-wide-only { display: none; }
+  .room-tile .tile-chip { width: 1.5rem; padding-inline: 0; justify-content: center; }
 }
-@container (min-width: 32rem) {
-  .room-tiles:has(> li:nth-child(2)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .room-tiles[data-has-presenter="true"] {
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    max-width: 100%;
-  }
-}
-@container (min-width: 48rem) {
-  .room-tiles[data-many="true"]:has(> li:nth-child(5)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: min(100%, calc((100dvh - 16rem) * 8 / 3));
-  }
+/* Miniaturas muy bajas: solo nombre y estado, sin el círculo de iniciales encima. */
+@container (max-height: 5.5rem) {
+  .room-tile .tile-avatar { display: none; }
 }
 
 @layer base {
