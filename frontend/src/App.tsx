@@ -64,7 +64,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   return (
-    <div className={`${isRoom ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-screen'} flex flex-col bg-slate-50 text-slate-800`}>
+    <div className={`${isRoom ? 'h-dvh min-h-[22rem] overflow-hidden' : 'min-h-screen'} flex flex-col bg-slate-50 text-slate-800`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-indigo-600 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg"

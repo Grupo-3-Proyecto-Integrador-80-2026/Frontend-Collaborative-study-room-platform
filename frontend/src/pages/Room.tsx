@@ -1,13 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, PanelRight, SearchX, ShieldCheck, Users, Video, VideoOff, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, SearchX, ShieldCheck, Users, Video, VideoOff, X } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
 import { watchRoom, type Participant } from '../services/roomEvents';
 import { RoomStage } from '../components/RoomStage';
-import { CallControls, CallMedia } from '../components/CallMedia';
+import { CallControls, CallMedia, roomControl, roomControlLabel } from '../components/CallMedia';
 import { type RoomCall, idleSnapshot, noSubscription } from '../services/roomCall';
 import { RoomActions } from '../components/RoomActions';
 import { RoomChat } from '../components/RoomChat';
@@ -23,6 +23,10 @@ type LoadState = 'loading' | 'connecting' | 'ready' | 'not-found' | 'forbidden' 
 
 const backLink =
   'min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 hover:text-indigo-700 rounded-xl transition-colors';
+
+/** Celular y tableta: el panel de la sala se abre encima de la llamada en vez de al lado. */
+const narrowQuery = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(max-width: 1023.98px)') : null);
 
 export default function Room() {
   const { id = '' } = useParams();
@@ -45,8 +49,12 @@ function RoomView({ id }: { id: string }) {
   const [call, setCall] = useState<RoomCall | null>(null);
   const [presenterUid, setPresenterUid] = useState<string | null>(null);
   const media = useSyncExternalStore(call?.subscribe ?? noSubscription, call?.getSnapshot ?? idleSnapshot);
-  const [mobilePanel, setMobilePanel] = useState<'chat' | 'people'>('chat');
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelTab, setPanelTab] = useState<'chat' | 'people'>('chat');
+  // En computador el panel arranca abierto al lado; en celular y tableta se abre encima, a pedido.
+  const [panelOpen, setPanelOpen] = useState(() => !narrowQuery()?.matches);
+  const chatButtonRef = useRef<HTMLButtonElement>(null);
+  const peopleButtonRef = useRef<HTMLButtonElement>(null);
+  const panelCloseRef = useRef<HTMLButtonElement>(null);
   const [liveError, setLiveError] = useState(false);
   const [notice, setNotice] = useState('');
   const [loadState, setLoadState] = useState<LoadState>(isRoomId(id) ? 'loading' : 'not-found');
@@ -63,6 +71,15 @@ function RoomView({ id }: { id: string }) {
   const onDeletedEvent = useEffectEvent(leaveDeleted);
   const [showCreated, setShowCreated] = useState(() => Boolean(location.state?.justCreated));
   const justCreated = Boolean(isHost && showCreated && !notice);
+
+  // Al pasar a una pantalla angosta el panel se cierra para no tapar la llamada.
+  useEffect(() => {
+    const query = narrowQuery();
+    if (!query) return;
+    const onChange = (event: MediaQueryListEvent) => { if (event.matches) setPanelOpen(false); };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (location.state?.justCreated) {
@@ -151,6 +168,42 @@ function RoomView({ id }: { id: string }) {
   const presenterName = presenterUid
     ? people.find(person => person.uid === presenterUid)?.displayName
     : undefined;
+  // Mensajes en vivo que llegaron con el chat cerrado (insignia del botón Chat, como en Meet).
+  const chatVisible = panelOpen && panelTab === 'chat';
+  const [seenLive, setSeenLive] = useState(chat.liveCount);
+  if (chatVisible && seenLive !== chat.liveCount) setSeenLive(chat.liveCount);
+  const unreadChat = chatVisible ? 0 : Math.max(0, chat.liveCount - seenLive);
+
+  const openPanel = (tab: 'chat' | 'people') => {
+    if (panelOpen && panelTab === tab) { setPanelOpen(false); return; }
+    setPanelTab(tab);
+    setPanelOpen(true);
+    // Encima de la llamada (celular y tableta), el foco entra al panel.
+    if (narrowQuery()?.matches) requestAnimationFrame(() => panelCloseRef.current?.focus());
+  };
+  const closePanel = () => {
+    setPanelOpen(false);
+    (panelTab === 'chat' ? chatButtonRef : peopleButtonRef).current?.focus();
+  };
+  const panelToggles = <>
+    <button ref={chatButtonRef} type="button" aria-pressed={chatVisible} aria-controls="room-panel"
+      aria-label={unreadChat > 0 ? `Chat ${unreadChat > 9 ? '9+' : unreadChat} ${unreadChat === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}` : 'Chat'}
+      title="Chat" onClick={() => openPanel('chat')}
+      className={`${roomControl} relative ${chatVisible ? 'border-indigo-300 bg-indigo-100 !text-indigo-900 hover:bg-indigo-200' : 'border-slate-500 bg-slate-800 hover:bg-slate-700'}`}>
+      <MessageSquare size={18} aria-hidden="true" />
+      <span className={roomControlLabel}>Chat</span>{' '}
+      {unreadChat > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 h-5 place-items-center rounded-full bg-rose-600 px-1 text-xs font-bold text-white">
+        {unreadChat > 9 ? '9+' : unreadChat}
+      </span>}
+    </button>
+    <button ref={peopleButtonRef} type="button" aria-pressed={panelOpen && panelTab === 'people'} aria-controls="room-panel"
+      aria-label={`Participantes ${people.length}`} title="Participantes" onClick={() => openPanel('people')}
+      className={`${roomControl} ${panelOpen && panelTab === 'people' ? 'border-indigo-300 bg-indigo-100 !text-indigo-900 hover:bg-indigo-200' : 'border-slate-500 bg-slate-800 hover:bg-slate-700'}`}>
+      <Users size={18} aria-hidden="true" />
+      <span className={roomControlLabel}>Participantes</span>{' '}
+      <span className="text-xs font-bold">{people.length}</span>
+    </button>
+  </>;
   const stage = <RoomStage
     people={people}
     uid={uid}
@@ -164,11 +217,12 @@ function RoomView({ id }: { id: string }) {
     onDismissPermission={() => call?.dismissPermissionError()}
     screenError={media.screenError}
     onDismissScreenError={() => call?.dismissScreenError()}
+    onShowParticipants={() => openPanel('people')}
     media={person => {
       const stream = media.streams.get(person.uid);
       return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} sharing={person.uid === presenterUid} name={person.displayName} />;
     }}
-    controls={chat.connected && (
+    controls={chat.connected ? (
       <CallControls
         call={call}
         state={media}
@@ -176,7 +230,10 @@ function RoomView({ id }: { id: string }) {
         presenterUid={presenterUid}
         presenterName={presenterName}
         onLeave={() => setShowLeaveModal(true)}
+        extra={panelToggles}
       />
+    ) : (
+      <footer className="room-controls shrink-0 border-t border-slate-800 bg-slate-900 px-2 py-2.5 flex items-center justify-center gap-2">{panelToggles}</footer>
     )}
   />;
   const retry = () => {
@@ -232,48 +289,41 @@ function RoomView({ id }: { id: string }) {
     <div className="flex flex-1 min-h-0 flex-col w-full bg-slate-950">
       <Toast message={toast} />
 
-      <header className="bg-white border-b border-slate-200 px-4 sm:px-5 py-2.5 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <div className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 shrink-0">
+      <header className="bg-white border-b border-slate-200 px-3 sm:px-5 py-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 p-1.5 sm:px-2.5 sm:py-1 text-xs font-semibold text-indigo-700"
+              title={isHost ? 'Anfitrión' : 'Participante'}>
               <ShieldCheck size={14} aria-hidden="true" />
-              <span><span className="sr-only">Tu rol: </span>{isHost ? 'Anfitrión' : 'Participante'}</span>
+              <span className="sr-only sm:not-sr-only"><span className="sr-only">Tu rol: </span>{isHost ? 'Anfitrión' : 'Participante'}</span>
             </div>
-            <h1 ref={titleRef} tabIndex={-1} id="room-title" className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
+            <h1 ref={titleRef} tabIndex={-1} id="room-title" className="min-w-0 truncate text-base sm:text-lg font-extrabold text-slate-900 tracking-tight" title={room.name}>
               {room.name}
             </h1>
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
+            <div className="hidden md:flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1">
               <span className="sr-only">ID de la sala</span>
-              <span className="font-mono text-xs font-bold text-slate-800 break-all select-all">{room.id}</span>
+              <span className="font-mono text-xs font-bold text-slate-800 select-all">{room.id}</span>
             </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="outline"
+              fullWidthOnMobile={false}
               onClick={() => void copy(room.id)}
               icon={<Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
-              className="min-h-11 px-3 py-1.5 shrink-0"
+              className="min-h-11 min-w-11 !px-3 py-1.5 shrink-0 [&>span]:hidden sm:[&>span]:inline"
               aria-label={`Copiar ID de la sala ${room.name}`}
+              title="Copiar ID de la sala"
             >
               {copiedId === room.id ? 'Copiado' : 'Copiar ID'}
             </Button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isHost && (
               <RoomActions room={room} inRoom
                 onDeletingChange={(pending) => { deletingHere.current = pending; }}
                 onRenamed={(value) => { setName(value); setNotice(`Nombre actualizado: «${value}».`); }}
                 onDeleted={() => leaveDeleted(true)} />
             )}
-            <Button
-              variant="outline"
-              aria-expanded={panelOpen}
-              aria-controls="room-panel"
-              onClick={() => setPanelOpen(!panelOpen)}
-              icon={<PanelRight size={16} aria-hidden="true" />}
-              className="min-h-11 px-3.5 py-2 shrink-0"
-            >
-              {panelOpen ? 'Ocultar panel' : 'Mostrar panel'}
-            </Button>
           </div>
         </div>
       </header>
@@ -313,29 +363,49 @@ function RoomView({ id }: { id: string }) {
         </div>
       )}
 
-      <div className={`flex-1 min-h-0 grid grid-cols-1 ${panelOpen ? 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]' : ''}`}>
-        <div className="min-w-0 min-h-0 flex flex-col bg-slate-950">
+      <div className="relative flex flex-1 min-h-0">
+        <div className="flex min-w-0 min-h-0 flex-1 flex-col bg-slate-950">
           {stage}
         </div>
-        <aside id="room-panel" hidden={!panelOpen} className={`min-w-0 min-h-0 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 ${panelOpen ? 'flex flex-col' : 'hidden'}`}>
-          <div role="group" aria-label="Vista de la sala" className="p-2.5 border-b border-slate-200 bg-slate-50 grid grid-cols-2 gap-1.5 shrink-0">
-            <button aria-pressed={mobilePanel === 'chat'} onClick={() => setMobilePanel('chat')} aria-controls="room-chat"
-              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
-              <MessageSquare size={15} /> Chat
-            </button>
-            <button aria-pressed={mobilePanel === 'people'} onClick={() => setMobilePanel('people')} aria-controls="room-participants"
-              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
-              <Users size={15} /> Participantes ({people.length})
+        {/* Al lado en computador; encima de la llamada en celular y tableta, con Esc para cerrarlo. */}
+        <aside id="room-panel" aria-label="Panel de la sala" hidden={!panelOpen}
+          onKeyDown={e => { if (e.key === 'Escape' && narrowQuery()?.matches) { e.stopPropagation(); closePanel(); } }}
+          className={`absolute inset-0 z-30 min-w-0 min-h-0 bg-white lg:static lg:z-auto lg:w-[22rem] xl:w-[24rem] 2xl:w-[26rem] lg:shrink-0 lg:border-l border-slate-200 ${panelOpen ? 'flex flex-col' : 'hidden'}`}>
+          <div className="flex items-center gap-1.5 p-2.5 border-b border-slate-200 bg-slate-50 shrink-0">
+            <div role="group" aria-label="Vista de la sala" className="grid flex-1 grid-cols-2 gap-1.5">
+              <button aria-pressed={panelTab === 'chat'} onClick={() => setPanelTab('chat')} aria-controls="room-chat"
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
+                <MessageSquare size={15} /> Chat
+              </button>
+              <button aria-pressed={panelTab === 'people'} onClick={() => setPanelTab('people')} aria-controls="room-participants"
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
+                <Users size={15} /> Participantes ({people.length})
+              </button>
+            </div>
+            <button ref={panelCloseRef} type="button" onClick={closePanel} aria-label="Cerrar panel" title="Cerrar panel"
+              className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors cursor-pointer">
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
-          <RoomChat uid={uid} visibleOnMobile={mobilePanel === 'chat'} {...chat} />
-          <section id="room-participants" hidden={mobilePanel !== 'people'} className={`flex-1 min-h-0 overflow-y-auto bg-white p-4 ${mobilePanel === 'people' ? 'flex flex-col' : 'hidden'}`}>
-            <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900"><Users size={17} className="text-indigo-600" />Participantes ({people.length})</h2>
+          <RoomChat uid={uid} visibleOnMobile={panelTab === 'chat'} {...chat} />
+          <section id="room-participants" hidden={panelTab !== 'people'} className={`flex-1 min-h-0 overflow-y-auto bg-white p-4 ${panelTab === 'people' ? 'flex flex-col' : 'hidden'}`}>
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900"><Users size={17} className="text-indigo-600" />Participantes ({people.length})</h2>
+            <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-indigo-50 p-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-indigo-800">ID de la sala para invitar</p>
+                <p className="font-mono text-sm font-bold text-slate-900 break-all select-all">{room.id}</p>
+              </div>
+              <Button variant="outline" fullWidthOnMobile={false} onClick={() => void copy(room.id)}
+                icon={<Copy className="w-4 h-4 shrink-0" aria-hidden="true" />} className="min-h-11 !px-3 shrink-0"
+                aria-label={`Copiar ID de la sala ${room.name} para invitar`}>
+                {copiedId === room.id ? 'Copiado' : 'Copiar'}
+              </Button>
+            </div>
             <ul className="space-y-2.5">
               {people.map(person => <li key={person.uid} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 {person.avatarUrl ? <img src={person.avatarUrl} alt="" className="size-10 rounded-full object-cover" /> :
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 font-bold text-indigo-800">{person.displayName[0]}</span>}
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person.displayName}</p>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person.displayName}{person.uid === uid && ' (tú)'}</p>
                   <p className="truncate text-xs text-slate-600">{person.username && `@${person.username}`}{person.uid === ownerId && ' · Anfitrión'}</p></div>
                 <ParticipantIcons {...person} />
               </li>)}
