@@ -18,12 +18,15 @@ class FakeSocket {
       ? { ok: true, roomId: 'room', members: ['ana', 'luis'], participants: [], iceServers: [] } : { ok: true } };
   }
 }
-const calls: { resume: ReturnType<typeof vi.fn>; activeDevices: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }[] = [];
+const calls: { resume: ReturnType<typeof vi.fn>; activeDevices: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; restorePreferences: ReturnType<typeof vi.fn> }[] = [];
+const preferences = { chosen: { audio: 'usb' }, output: 'parlantes' };
 vi.mock('socket.io-client', () => ({ io: () => new FakeSocket() }));
 vi.mock('../src/services/roomCall', () => ({
   RoomCall: class {
     resume = vi.fn();
     activeDevices = vi.fn(() => ['audio', 'video']);
+    preferences = vi.fn(() => preferences);
+    restorePreferences = vi.fn();
     offer = vi.fn();
     close = vi.fn();
     constructor() { calls.push(this); }
@@ -61,6 +64,9 @@ it('tras un corte de red vuelve a encender en la nueva llamada lo que estaba act
   await vi.waitFor(() => expect(calls).toHaveLength(2));
   expect(calls[1].resume).toHaveBeenCalledWith(['audio', 'video']);
   expect(calls[0].resume).not.toHaveBeenCalled();
+  // Y con los mismos dispositivos que se eligieron antes del corte.
+  expect(calls[0].restorePreferences).not.toHaveBeenCalled();
+  expect(calls[1].restorePreferences).toHaveBeenCalledWith(preferences);
   stop();
 });
 

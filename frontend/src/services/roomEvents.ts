@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client';
-import { RoomCall, type Medium } from './roomCall';
+import { RoomCall, type DevicePreferences, type Medium } from './roomCall';
 import type { User } from 'firebase/auth';
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type SendMessage } from './chat';
 
@@ -42,6 +42,7 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   };
   // Lo que estaba encendido antes de un corte de red se recupera al volver a entrar.
   let resume: Medium[] = [];
+  let devicePreferences: DevicePreferences | null = null;
   let joinedBefore = false;
   let admitted = false;
   let presenterUid: string | null = null;
@@ -125,6 +126,8 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
             },
             (uid) => profiles.get(uid)?.displayName
           );
+          // Tras un corte, la llamada nueva usa los mismos micrófono, cámara y salida que se eligieron.
+          if (devicePreferences) call.restorePreferences(devicePreferences);
           listeners.callChanged(call);
           // Solo quien entra ofrece a los ya presentes; no hay ofertas cruzadas.
           for (const uid of members) if (uid !== user.uid) call.offer(uid);
@@ -200,6 +203,7 @@ export function watchRoom(roomId: string, user: User, listeners: RoomListeners) 
   socket.on('disconnect', (reason) => {
     // Al salir u ocultar la página se apagan los dispositivos a propósito; tras un corte, no.
     resume = reason === 'io client disconnect' ? [] : call?.activeDevices() ?? resume;
+    devicePreferences = call?.preferences() ?? devicePreferences;
     admitted = false;
     presenterUid = null;
     endCall();

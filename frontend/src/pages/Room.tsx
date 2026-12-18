@@ -1,13 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Copy, LogOut, MessageSquare, Mic, MicOff, MonitorUp, SearchX, ShieldCheck, Users, Video, VideoOff, Volume2, VolumeX, X } from 'lucide-react';
-import { Modal } from '../components/ui/Modal';
+import { ArrowLeft, CheckCircle2, Copy, MessageSquare, Mic, MicOff, MonitorUp, PanelRightClose, PanelRightOpen, SearchX, ShieldCheck, Users, Video, VideoOff, Volume2, VolumeX, X } from 'lucide-react';
+import { LeaveRoomModal } from '../components/LeaveRoomModal';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, roomsApi } from '../services/api';
 import { isRoomId, missingRoomHelp, roomIdHelp } from '../utils/roomInvitation';
 import { watchRoom, type Participant } from '../services/roomEvents';
 import { RoomStage } from '../components/RoomStage';
-import { CallControls, CallMedia, roomControl, roomControlLabel } from '../components/CallMedia';
+import { CallControls, CallMedia } from '../components/CallMedia';
 import { type RoomCall, idleSnapshot, noSubscription } from '../services/roomCall';
 import { RoomActions } from '../components/RoomActions';
 import { RoomChat } from '../components/RoomChat';
@@ -18,6 +18,7 @@ import { Button } from '../components/ui/Button';
 import { Toast } from '../components/ui/Toast';
 import { ErrorBanner, LoadingBanner } from '../components/ui/StatusBanner';
 import { useSpeakingUsers } from '../hooks/useSpeakingUsers';
+import { useAutoDismiss } from '../hooks/useAutoDismiss';
 
 type LoadState = 'loading' | 'connecting' | 'ready' | 'not-found' | 'forbidden' | 'error' | 'realtime-error';
 
@@ -65,8 +66,9 @@ function RoomView({ id }: { id: string }) {
     if (value) next.add(personUid); else next.delete(personUid);
     return next;
   });
-  const chatButtonRef = useRef<HTMLButtonElement>(null);
-  const peopleButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopToggleRef = useRef<HTMLButtonElement>(null);
+  const narrowToggleRef = useRef<HTMLButtonElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const panelCloseRef = useRef<HTMLButtonElement>(null);
   const [liveError, setLiveError] = useState(false);
   const [notice, setNotice] = useState('');
@@ -78,7 +80,6 @@ function RoomView({ id }: { id: string }) {
   const deletingHere = useRef(false);
   const room = { id, name };
   const [showLeaveModal, setShowLeaveModal] = useState(false);
-  const cancelLeaveRef = useRef<HTMLButtonElement>(null);
   const leaveDeleted = (host: boolean) => navigate('/panel', { replace: true,
     state: host ? { roomNotice: `Sala «${name}» eliminada.` } : { deletedByHost: name } });
   const onDeletedEvent = useEffectEvent(leaveDeleted);
@@ -109,6 +110,13 @@ function RoomView({ id }: { id: string }) {
     }, 8000);
     return () => window.clearTimeout(timer);
   }, [justCreated]);
+
+  // Los avisos de confirmación (p. ej., «Nombre actualizado») se cierran solos a los 6 s.
+  useAutoDismiss(notice, () => {
+    const hadFocus = noticeRef.current?.contains(document.activeElement);
+    setNotice('');
+    if (hadFocus) titleRef.current?.focus();
+  });
 
   useEffect(() => {
     if (!firebaseUser || !isRoomId(id)) return;
@@ -187,8 +195,7 @@ function RoomView({ id }: { id: string }) {
   if (chatVisible && seenLive !== chat.liveCount) setSeenLive(chat.liveCount);
   const unreadChat = chatVisible ? 0 : Math.max(0, chat.liveCount - seenLive);
 
-  const openPanel = (tab: 'chat' | 'people') => {
-    if (panelOpen && panelTab === tab) { setPanelOpen(false); return; }
+  const showPanel = (tab: 'chat' | 'people') => {
     setPanelTab(tab);
     setPanelOpen(true);
     // Encima de la llamada (celular y tableta), el foco entra al panel.
@@ -196,27 +203,39 @@ function RoomView({ id }: { id: string }) {
   };
   const closePanel = () => {
     setPanelOpen(false);
-    // Se espera a que la llamada deje de estar inerte para devolver el foco al botón que abrió el panel.
-    const opener = (panelTab === 'chat' ? chatButtonRef : peopleButtonRef).current;
+    // Se espera a que la llamada deje de estar inerte para devolver el foco al botón del encabezado.
+    const opener = (narrowQuery()?.matches ? narrowToggleRef : desktopToggleRef).current;
     requestAnimationFrame(() => opener?.focus());
   };
+  const unreadText = unreadChat > 0 ? `, ${unreadChat > 9 ? 'más de 9' : unreadChat} ${unreadChat === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}` : '';
+  const unreadBadge = unreadChat > 0 && (
+    <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid min-w-5 h-5 place-items-center rounded-full bg-rose-600 px-1 text-xs font-bold text-white">
+      {unreadChat > 9 ? '9+' : unreadChat}
+    </span>
+  );
+  const headerButton = 'relative min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap';
+  // Como en el prototipo: en computador el panel se oculta o se muestra desde el encabezado;
+  // en celular y tableta, el botón «Chat» lo abre encima de la llamada.
   const panelToggles = <>
-    <button ref={chatButtonRef} type="button" aria-pressed={chatVisible} aria-controls="room-panel"
-      aria-label={unreadChat > 0 ? `Chat ${unreadChat > 9 ? '9+' : unreadChat} ${unreadChat === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}` : 'Chat'}
-      title="Chat" onClick={() => openPanel('chat')}
-      className={`${roomControl} relative ${chatVisible ? 'border-indigo-300 bg-indigo-100 !text-indigo-900 hover:bg-indigo-200' : 'border-slate-500 bg-slate-800 hover:bg-slate-700'}`}>
-      <MessageSquare size={18} aria-hidden="true" />
-      <span className={roomControlLabel}>Chat</span>{' '}
-      {unreadChat > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 h-5 place-items-center rounded-full bg-rose-600 px-1 text-xs font-bold text-white">
-        {unreadChat > 9 ? '9+' : unreadChat}
-      </span>}
+    <button ref={desktopToggleRef} type="button" aria-expanded={panelOpen} aria-controls="room-panel"
+      aria-label={`${panelOpen ? 'Ocultar' : 'Mostrar'} panel de chat y participantes${unreadText}`}
+      title={panelOpen ? 'Ocultar panel lateral' : 'Mostrar panel lateral'}
+      onClick={() => (panelOpen ? closePanel() : showPanel(panelTab))}
+      className={`${headerButton} hidden lg:inline-flex ${panelOpen
+        ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+      {panelOpen ? <PanelRightClose size={16} aria-hidden="true" /> : <PanelRightOpen size={16} aria-hidden="true" />}
+      <span>{panelOpen ? 'Ocultar panel' : 'Mostrar panel'}</span>
+      {!panelOpen && unreadBadge}
     </button>
-    <button ref={peopleButtonRef} type="button" aria-pressed={panelOpen && panelTab === 'people'} aria-controls="room-panel"
-      aria-label={`Participantes ${people.length}`} title="Participantes" onClick={() => openPanel('people')}
-      className={`${roomControl} ${panelOpen && panelTab === 'people' ? 'border-indigo-300 bg-indigo-100 !text-indigo-900 hover:bg-indigo-200' : 'border-slate-500 bg-slate-800 hover:bg-slate-700'}`}>
-      <Users size={18} aria-hidden="true" />
-      <span className={roomControlLabel}>Participantes</span>{' '}
-      <span className="text-xs font-bold">{people.length}</span>
+    <button ref={narrowToggleRef} type="button" aria-expanded={panelOpen} aria-controls="room-panel"
+      aria-label={`Abrir chat y participantes, ${people.length} ${people.length === 1 ? 'conectada' : 'conectadas'}${unreadText}`}
+      title="Abrir chat y participantes" onClick={() => showPanel('chat')}
+      className={`${headerButton} inline-flex lg:hidden !px-2.5 sm:!px-3 border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100`}>
+      <MessageSquare size={16} aria-hidden="true" />
+      <span>Chat</span>
+      <span aria-hidden="true" className="rounded-full bg-indigo-600 px-1.5 text-xs font-bold tabular-nums text-white">{people.length}</span>
+      {!chatVisible && unreadBadge}
     </button>
   </>;
   const stage = <RoomStage
@@ -232,11 +251,12 @@ function RoomView({ id }: { id: string }) {
     onDismissPermission={() => call?.dismissPermissionError()}
     screenError={media.screenError}
     onDismissScreenError={() => call?.dismissScreenError()}
-    onShowParticipants={() => openPanel('people')}
+    onShowParticipants={() => showPanel('people')}
     obscured={panelOpen && narrow}
     media={person => {
       const stream = media.streams.get(person.uid);
       return stream && <CallMedia stream={stream} local={person.uid === uid} camera={person.videoEnabled} sharing={person.uid === presenterUid} name={person.displayName}
+        output={media.selected.output}
         silenced={silencedUids.has(person.uid)} onSilencedChange={value => setSilenced(person.uid, value)} />;
     }}
     controls={chat.connected ? (
@@ -247,10 +267,9 @@ function RoomView({ id }: { id: string }) {
         presenterUid={presenterUid}
         presenterName={presenterName}
         onLeave={() => setShowLeaveModal(true)}
-        extra={panelToggles}
       />
     ) : (
-      <footer className="room-controls shrink-0 border-t border-slate-800 bg-slate-900 px-2 py-2.5 flex items-center justify-center gap-2">{panelToggles}</footer>
+      <CallControls call={null} state={media} connecting onLeave={() => setShowLeaveModal(true)} />
     )}
   />;
   const retry = () => {
@@ -341,13 +360,14 @@ function RoomView({ id }: { id: string }) {
                 onRenamed={(value) => { setName(value); setNotice(`Nombre actualizado: «${value}».`); }}
                 onDeleted={() => leaveDeleted(true)} />
             )}
+            {panelToggles}
           </div>
         </div>
       </header>
 
       {(notice || liveError || justCreated) && (
         <div className="bg-slate-950 px-4 pt-3 shrink-0 space-y-2">
-          {notice && <Alert tone="success" onDismiss={() => setNotice('')}>{notice}</Alert>}
+          {notice && <div ref={noticeRef}><Alert tone="success" onDismiss={() => { setNotice(''); titleRef.current?.focus(); }}>{notice}</Alert></div>}
           {liveError && (
             <ErrorBanner title="Se perdió la conexión con la sala." onRetry={retry}>
               Conservamos tu borrador. Podrás enviar mensajes al reconectar.
@@ -389,19 +409,21 @@ function RoomView({ id }: { id: string }) {
         <div className="flex min-w-0 min-h-0 flex-1 flex-col bg-slate-950">
           {stage}
         </div>
-        {/* Al lado en computador; encima de la llamada en celular y tableta, con Esc para cerrarlo. */}
-        <aside id="room-panel" aria-label="Panel de la sala" hidden={!panelOpen}
+        {/* Al lado en computador; encima de la llamada en celular y tableta, con Esc para cerrarlo.
+            Siempre montado: se desliza al abrir y al cerrar en lugar de aparecer de golpe. */}
+        <aside id="room-panel" aria-label="Panel de la sala" inert={!panelOpen}
           onKeyDown={e => { if (e.key === 'Escape' && narrowQuery()?.matches) { e.stopPropagation(); closePanel(); } }}
-          className={`absolute inset-0 z-30 min-w-0 min-h-0 bg-white lg:static lg:z-auto lg:w-[22rem] xl:w-[24rem] 2xl:w-[26rem] lg:shrink-0 lg:border-l border-slate-200 ${panelOpen ? 'flex flex-col' : 'hidden'}`}>
+          className={`room-panel ${panelOpen ? 'is-open' : ''} absolute inset-0 z-30 min-w-0 min-h-0 bg-white lg:static lg:z-auto lg:shrink-0 lg:overflow-hidden`}>
+          <div className="room-panel-body flex h-full min-h-0 w-full flex-col lg:border-l border-slate-200">
           <div className="flex items-center gap-1.5 p-2.5 border-b border-slate-200 bg-slate-50 shrink-0">
             <div role="group" aria-label="Vista de la sala" className="grid flex-1 grid-cols-2 gap-1.5">
               <button aria-pressed={panelTab === 'chat'} onClick={() => setPanelTab('chat')} aria-controls="room-chat"
                 className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
-                <MessageSquare size={15} /> Chat
+                <MessageSquare size={15} aria-hidden="true" /> Chat
               </button>
               <button aria-pressed={panelTab === 'people'} onClick={() => setPanelTab('people')} aria-controls="room-participants"
                 className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-indigo-700 aria-pressed:shadow-sm cursor-pointer">
-                <Users size={15} /> Participantes ({people.length})
+                <Users size={15} aria-hidden="true" /> Participantes ({people.length})
               </button>
             </div>
             <button ref={panelCloseRef} type="button" onClick={closePanel} aria-label="Cerrar panel" title="Cerrar panel"
@@ -442,45 +464,21 @@ function RoomView({ id }: { id: string }) {
               </li>)}
             </ul>
           </section>
+          </div>
         </aside>
       </div>
 
-      <Modal
+      <LeaveRoomModal
         isOpen={showLeaveModal}
-        onClose={() => setShowLeaveModal(false)}
-        role="alertdialog"
-        titleId="leave-room-title"
-        title="¿Salir de la sala?"
-        descriptionId="leave-room-subtitle"
-        description={<p className="text-slate-600">{room.name}</p>}
-        icon={
-          <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0" aria-hidden="true">
-            <LogOut className="w-5 h-5" />
-          </div>
-        }
-        closeLabel="Cerrar ventana de salir de la sala"
-        initialFocusRef={cancelLeaveRef}
-      >
-        <p className="text-sm text-slate-600 leading-relaxed [text-wrap:pretty]">
-          Se cerrará tu conexión de audio y video en esta sesión. Podrás volver a entrar cuando quieras desde tu Panel o con el ID de la sala.
-        </p>
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 mt-5 pt-4 border-t border-slate-200">
-          <Button ref={cancelLeaveRef} variant="outline" onClick={() => setShowLeaveModal(false)}>
-            Cancelar
-          </Button>
-          <Button
-            variant="danger"
-            icon={<LogOut className="w-4 h-4" aria-hidden="true" />}
-            onClick={() => {
-              setShowLeaveModal(false);
-              call?.close();
-              navigate('/panel');
-            }}
-          >
-            Salir de la sala
-          </Button>
-        </div>
-      </Modal>
+        roomName={room.name}
+        presenting={media.screen}
+        onStay={() => setShowLeaveModal(false)}
+        onLeave={() => {
+          setShowLeaveModal(false);
+          call?.close();
+          navigate('/panel');
+        }}
+      />
     </div>
   );
 }

@@ -120,6 +120,32 @@ function useElementSize<T extends HTMLElement>() {
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase();
 
+/** Color estable por persona para los avatares de «Ver a todos» (texto blanco con contraste AA). */
+const AVATAR_TONES = ['bg-teal-700', 'bg-orange-700', 'bg-emerald-700', 'bg-sky-700', 'bg-fuchsia-700', 'bg-rose-700', 'bg-indigo-600'];
+const avatarTone = (key: string) => AVATAR_TONES[[...key].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_TONES.length];
+
+/** Espacio «+N»: iniciales de quienes no caben, cuántos son y un botón para verlos a todos. */
+function OverflowTile({ hidden, count, onShow }: { hidden: Participant[]; count: number; onShow?: () => void }) {
+  return <button type="button" onClick={onShow}
+    className="group size-full grid place-content-center justify-items-center gap-1.5 p-2 text-white hover:bg-slate-800/80 transition-colors cursor-pointer">
+    <span aria-hidden="true" className="flex items-center -space-x-2">
+      {hidden.slice(0, 3).map(person => (
+        <span key={person.uid} className={`tile-stack-avatar tile-stack-face grid place-items-center rounded-full border-2 border-slate-900 font-bold ${avatarTone(person.uid)}`}>
+          {initials(person.displayName)}
+        </span>
+      ))}
+      <span className="tile-stack-avatar grid place-items-center rounded-full border-2 border-slate-900 bg-indigo-600 font-bold tabular-nums">+{count}</span>
+    </span>
+    <span className="inline-flex items-center gap-1 text-sm font-bold group-hover:text-indigo-200 transition-colors">
+      <Users className="tile-chip-icon text-indigo-300" aria-hidden="true" />
+      Ver a todos<span className="sr-only"> ({count} participantes más)</span>
+    </span>
+    <span aria-hidden="true" className="tile-wide-only text-xs text-slate-300 tabular-nums">
+      {count} {count === 1 ? 'participante más' : 'participantes más'}
+    </span>
+  </button>;
+}
+
 export function RoomStage({
   people, uid, ownerId, presenterUid = null, speakingUids, connected, unavailable,
   permissionDenied = null, onRetryPermission, onDismissPermission,
@@ -152,7 +178,8 @@ export function RoomStage({
   });
   const place = (rect: Rect) => ({ left: rect.x, top: rect.y, width: rect.w, height: rect.h });
   const tileBase = 'room-tile isolate overflow-hidden rounded-xl border bg-gradient-to-br from-slate-800 to-slate-950';
-  const positioned = 'absolute transition-[left,top,width,height] duration-300 ease-out motion-reduce:transition-none';
+  // Misma curva que el panel: el cambio a presentación y el reacomodo se sienten continuos.
+  const positioned = 'absolute transition-[left,top,width,height] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none';
 
   return <section aria-label="Entorno de sala" className="room-stage flex-1 min-w-0 min-h-0 flex flex-col bg-slate-950 text-white">
     <header inert={obscured} className="flex min-h-11 items-center justify-between gap-2 px-3 sm:px-4 pt-2 shrink-0">
@@ -232,12 +259,9 @@ export function RoomStage({
           );
         })}
         {layout?.overflow && (
-          <li style={place(layout.overflow.rect)} className={`${tileBase} ${positioned} border-slate-600`}>
-            <button type="button" onClick={onShowParticipants}
-              className="size-full grid place-content-center justify-items-center gap-1 p-2 text-white hover:bg-slate-800/80 transition-colors cursor-pointer">
-              <span aria-hidden="true" className="text-lg font-bold leading-none">+{layout.overflow.count}</span>
-              <span className="text-xs font-semibold">Ver a todos<span className="sr-only"> ({layout.overflow.count} participantes más)</span></span>
-            </button>
+          <li style={place(layout.overflow.rect)} className={`${tileBase} ${positioned} border-indigo-400/50 hover:border-indigo-300`}>
+            <OverflowTile count={layout.overflow.count} onShow={onShowParticipants}
+              hidden={orderedPeople.filter((_, index) => layout.tiles[index] === null)} />
           </li>
         )}
       </ul>

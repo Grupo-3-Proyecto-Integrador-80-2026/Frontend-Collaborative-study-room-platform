@@ -167,3 +167,67 @@ it('CallControls deshabilita compartir pantalla como «No disponible» si no hay
   expect(screen.getByRole('button', { name: 'Compartir pantalla' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Compartir pantalla' })).toHaveAccessibleDescription('Luis Díaz ya está presentando su pantalla.');
 });
+it('Compartir pantalla abre las opciones con «audio de la pestaña» marcado y respeta la casilla', async () => {
+  const toggleScreen = vi.fn().mockResolvedValue(undefined);
+  const call = { canShareScreen: true, toggle: vi.fn(), toggleScreen, refreshDevices: vi.fn() } as unknown as RoomCall;
+  render(<MemoryRouter><main><CallControls call={call} state={idleCall} onLeave={vi.fn()} /></main></MemoryRouter>);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir pantalla' }));
+  const dialog = screen.getByRole('dialog', { name: 'Compartir pantalla' });
+  const box = screen.getByRole('checkbox', { name: 'Compartir también el audio de la pestaña' });
+  expect(box).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir qué compartir' }));
+  expect(toggleScreen).toHaveBeenLastCalledWith(true);
+  expect(dialog).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir pantalla' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Compartir también el audio de la pestaña' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir qué compartir' }));
+  expect(toggleScreen).toHaveBeenLastCalledWith(false);
+});
+
+it('los menús de dispositivos se manejan con teclado, marcan el elegido y devuelven el foco', async () => {
+  const selectDevice = vi.fn().mockResolvedValue(undefined);
+  const refreshDevices = vi.fn().mockResolvedValue(undefined);
+  const call = { canShareScreen: true, toggle: vi.fn(), toggleScreen: vi.fn(), selectDevice, refreshDevices } as unknown as RoomCall;
+  const state = {
+    ...idleCall,
+    audio: true,
+    devices: {
+      audio: [{ id: 'default', label: 'Predeterminado' }, { id: 'usb', label: 'Diadema USB' }],
+      video: [{ id: 'cam', label: 'Cámara HD' }],
+      output: [{ id: 'parlantes', label: 'Parlantes' }],
+    },
+    selected: { audio: 'usb', video: '', output: '' },
+  };
+  const { container } = render(<MemoryRouter><main><CallControls call={call} state={state} onLeave={vi.fn()} /></main></MemoryRouter>);
+
+  const chooser = screen.getByRole('button', { name: 'Elegir micrófono' });
+  fireEvent.click(chooser);
+  expect(refreshDevices).toHaveBeenCalled();
+  expect(chooser).toHaveAttribute('aria-expanded', 'true');
+  const menu = screen.getByRole('menu', { name: 'Elegir micrófono' });
+  const usb = screen.getByRole('menuitemradio', { name: 'Diadema USB' });
+  expect(usb).toHaveAttribute('aria-checked', 'true');
+  expect(usb).toHaveFocus();
+  fireEvent.keyDown(menu, { key: 'ArrowDown' });
+  expect(screen.getByRole('menuitem', { name: 'Buscar dispositivos de nuevo' })).toHaveFocus();
+  fireEvent.keyDown(menu, { key: 'Home' });
+  expect(screen.getByRole('menuitemradio', { name: 'Predeterminado' })).toHaveFocus();
+
+  const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+  expect(results.violations).toEqual([]);
+
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  expect(menu).not.toBeInTheDocument();
+  expect(chooser).toHaveFocus();
+
+  // El menú ⋮ reúne la salida de audio, el micrófono y la cámara.
+  vi.stubGlobal('HTMLMediaElement', class { setSinkId() {} });
+  fireEvent.click(screen.getByRole('button', { name: 'Dispositivos de audio y video' }));
+  expect(screen.getByRole('group', { name: 'Salida de audio (donde escuchas)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Cámara HD' }));
+  expect(selectDevice).toHaveBeenCalledWith('video', 'cam');
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  vi.unstubAllGlobals();
+});

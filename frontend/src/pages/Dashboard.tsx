@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, Check, Compass, Copy, Plus, RefreshCw, Sparkle
 import { useAuth } from '../context/AuthContext';
 import { roomsApi, type Room } from '../services/api';
 import { useCopyRoomId } from '../hooks/useCopyRoomId';
+import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { formatRoomDate } from '../utils/formatDate';
 import { RoomNameModal } from '../components/RoomNameModal';
 import { RoomActions } from '../components/RoomActions';
@@ -29,6 +30,8 @@ export default function Dashboard() {
   const [notice, setNotice] = useState<string | undefined>(location.state?.roomNotice);
   const panelAction = useRef<HTMLButtonElement>(null);
   const roomsTitle = useRef<HTMLHeadingElement>(null);
+  const pageTitle = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
@@ -70,12 +73,20 @@ export default function Dashboard() {
     navigate(`/salas/${room.id}`, { state: { justCreated: true } });
   };
 
+  // Al cerrarse (a mano o solo), el foco no se pierde: vuelve al título del Panel.
+  const dismissNotice = () => {
+    const hadFocus = noticeRef.current?.contains(document.activeElement);
+    setNotice(undefined);
+    if (hadFocus) pageTitle.current?.focus();
+  };
+  useAutoDismiss(notice, dismissNotice);
+
   const firstName = profile?.firstName || 'Estudiante';
 
   return (
     <div className="w-full">
       <Toast message={toast} />
-      {notice && <Alert tone="success" className="mb-4" onDismiss={() => setNotice(undefined)}>{notice}</Alert>}
+      {notice && <div ref={noticeRef} className="mb-4"><Alert tone="success" onDismiss={dismissNotice}>{notice}</Alert></div>}
       {deletedByHost && <Modal isOpen role="alertdialog" initialFocusRef={panelAction}
         onClose={() => { setDeletedByHost(undefined); roomsTitle.current?.focus(); }}
         titleId="deleted-title" title={`El anfitrión eliminó la sala «${deletedByHost}»`}
@@ -109,7 +120,7 @@ export default function Dashboard() {
             )}
             <div className="min-w-0">
               <p className="text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-1">Panel</p>
-              <h1 id="dashboard-title" className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
+              <h1 id="dashboard-title" ref={pageTitle} tabIndex={-1} className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight [text-wrap:pretty] break-words">
                 ¡Hola, {firstName}!
               </h1>
               <p className="text-sm text-slate-600 mt-1 font-mono break-all">@{profile?.username}</p>

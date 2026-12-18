@@ -9,7 +9,7 @@ import { PublicOnlyRoute } from '../src/components/ProtectedRoute';
 import { Layout } from '../src/App';
 import Home from '../src/pages/Home';
 import Login from '../src/pages/Login';
-import { authApi, type UserProfile } from '../src/services/api';
+import { authApi, roomsApi, type Room, type UserProfile } from '../src/services/api';
 
 const mocks = vi.hoisted(() => ({
   auth: { currentUser: null as User | null },
@@ -50,6 +50,7 @@ function renderAt(path: string) {
             <Route path="/" element={<Home />} />
             <Route path="/ingreso" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
             <Route path="/panel" element={<h1>Panel de prueba</h1>} />
+            <Route path="/salas/:id" element={<h1>Sala de prueba</h1>} />
           </Routes>
         </Layout>
       </AuthProvider>
@@ -71,7 +72,13 @@ describe('Inicio del prototipo', () => {
     renderAt('/');
     expect(await screen.findByRole('heading', { level: 1, name: /Estudia en equipo/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Unirse a una sala ahora/ })).toHaveAttribute('href', '/ingreso');
-    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Estado de la conexión' })).toHaveAttribute('href', '/estado');
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('link', { name: 'Estado de la conexión' })).toHaveAttribute('href', '/estado');
+    expect(within(footer).getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/ingreso');
+    expect(within(footer).getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/registro');
+    expect(within(footer).getByText('© 2026 Aulink · Comunidad Universitaria.')).toBeInTheDocument();
+    expect(screen.getByText('Aulink · Comunidad Universitaria')).toBeInTheDocument();
+    expect(document.title).toBe('Inicio · Aulink');
   });
 
   it('filtra las salas por modo y por búsqueda, con estado vacío', async () => {
@@ -94,6 +101,76 @@ describe('Inicio del prototipo', () => {
   it('no tiene violaciones de axe', async () => {
     const { container } = renderAt('/');
     await screen.findByRole('heading', { level: 1 });
+    const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+});
+
+describe('Inicio con sesión', () => {
+  const hosted: Room = { id: 'AAAAAAAAAAAAAAAAAAA1', ownerId: 'ui-qa', name: 'Física II', createdAt: '2026-11-01T10:00:00.000Z' };
+  const joined: Room = { id: 'BBBBBBBBBBBBBBBBBBB2', ownerId: 'otra-persona', name: 'Cálculo · Taller 3', createdAt: '2026-11-18T10:00:00.000Z' };
+
+  beforeEach(() => {
+    mocks.auth.currentUser = sessionUser;
+  });
+
+  it('saluda, lleva al Panel y muestra las salas reales con su rol', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(roomsApi, 'listMine').mockResolvedValue({ success: true, rooms: [hosted, joined] });
+    renderAt('/');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bienvenido de vuelta, Ana' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Unirse a una sala ahora/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a mi Panel' })).toHaveAttribute('href', '/panel');
+    expect(screen.getByRole('link', { name: 'Ver mis salas activas' })).toHaveAttribute('href', '#salas');
+
+    const rooms = screen.getByRole('region', { name: 'Mis salas de estudio activas en este momento' });
+    const cards = await within(rooms).findAllByRole('article');
+    expect(cards.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Cálculo · Taller 3', 'Física II']);
+    expect(within(cards[0]).getByText('Participante')).toBeInTheDocument();
+    expect(within(cards[1]).getByText('Anfitrión')).toBeInTheDocument();
+    expect(within(cards[1]).getByRole('link', { name: 'Entrar a la sala Física II' })).toHaveAttribute('href', `/salas/${hosted.id}`);
+    expect(screen.getByText('Sala activa: Cálculo · Taller 3')).toBeInTheDocument();
+    expect(screen.getByText('2 salas')).toBeInTheDocument();
+
+    await user.click(within(rooms).getByRole('button', { name: 'Anfitrión' }));
+    expect(within(rooms).getByRole('button', { name: 'Anfitrión' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(rooms).getAllByRole('article')).toHaveLength(1);
+
+    await user.click(within(rooms).getByRole('button', { name: 'Todas' }));
+    await user.type(within(rooms).getByRole('searchbox', { name: 'Buscar en mis salas activas por nombre o ID' }), 'bbbb');
+    expect(within(rooms).getAllByRole('article')).toHaveLength(1);
+    await user.type(within(rooms).getByRole('searchbox'), 'zzz');
+    expect(within(rooms).getByRole('heading', { name: 'Ninguna sala activa coincide con tu búsqueda' })).toBeInTheDocument();
+
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('link', { name: 'Panel' })).toHaveAttribute('href', '/panel');
+    expect(within(footer).getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/perfil');
+    expect(within(footer).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
+    expect(within(footer).queryByRole('link', { name: 'Iniciar sesión' })).not.toBeInTheDocument();
+  });
+
+  it('sin salas muestra el estado vacío con acceso al Panel', async () => {
+    vi.spyOn(roomsApi, 'listMine').mockResolvedValue({ success: true, rooms: [] });
+    renderAt('/');
+    expect(await screen.findByRole('heading', { name: 'No tienes salas activas en este momento' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir al Panel' })).toHaveAttribute('href', '/panel');
+  });
+
+  it('si falla la carga, Reintentar vuelve a consultar', async () => {
+    const user = userEvent.setup();
+    const listMine = vi.spyOn(roomsApi, 'listMine')
+      .mockRejectedValueOnce(new Error('sin red'))
+      .mockResolvedValueOnce({ success: true, rooms: [hosted] });
+    renderAt('/');
+    await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('link', { name: 'Entrar a la sala Física II' })).toBeInTheDocument();
+    expect(listMine).toHaveBeenCalledTimes(2);
+  });
+
+  it('no tiene violaciones de axe', async () => {
+    vi.spyOn(roomsApi, 'listMine').mockResolvedValue({ success: true, rooms: [hosted, joined] });
+    const { container } = renderAt('/');
+    await screen.findByRole('link', { name: 'Entrar a la sala Física II' });
     const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
     expect(results.violations.map((v) => v.id)).toEqual([]);
   });

@@ -1,4 +1,4 @@
-# Salón de Estudio Colaborativo en Tiempo Real — Frontend
+# Aulink — Salón de Estudio Colaborativo en Tiempo Real — Frontend
 
 Aplicación web colaborativa desarrollada con **React, TypeScript, Vite y Tailwind CSS**. Este repositorio contiene el frontend desacoplado del sistema, diseñado bajo pautas de accesibilidad **WCAG 2.2 Nivel AA** y desplegado en **Vercel**.
 

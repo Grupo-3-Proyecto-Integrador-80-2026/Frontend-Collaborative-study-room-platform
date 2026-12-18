@@ -5,7 +5,7 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '../../services/api';
 import { LogoMark } from '../ui/Logo';
 
-export const APP_NAME = 'Salón de Estudio Colaborativo';
+export const APP_NAME = 'Aulink';
 
 interface AppHeaderProps {
   firebaseUser: FirebaseUser | null;
