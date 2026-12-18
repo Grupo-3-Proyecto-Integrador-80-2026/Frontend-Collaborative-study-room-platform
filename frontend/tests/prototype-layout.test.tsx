@@ -81,6 +81,22 @@ describe('Inicio del prototipo', () => {
     expect(document.title).toBe('Inicio · Aulink');
   });
 
+  it('el título de la pestaña coincide con el encabezado de «Finalizar perfil con Google»', async () => {
+    render(
+      <MemoryRouter initialEntries={['/registro/usuario']}>
+        <AuthProvider>
+          <Layout>
+            <Routes>
+              <Route path="/registro/usuario" element={<h1>Finalizar perfil con Google</h1>} />
+            </Routes>
+          </Layout>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Finalizar perfil con Google' });
+    expect(document.title).toBe('Finalizar perfil con Google · Aulink');
+  });
+
   it('filtra las salas por modo y por búsqueda, con estado vacío', async () => {
     const user = userEvent.setup();
     renderAt('/');
