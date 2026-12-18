@@ -4,7 +4,8 @@ import { RoomCall } from '../src/services/roomCall';
 import { PeerMedia } from '../src/services/peerMedia';
 
 class TestStream {
-  tracks: MediaStreamTrack[] = [];
+  tracks: MediaStreamTrack[];
+  constructor(tracks: MediaStreamTrack[] = []) { this.tracks = [...tracks]; }
   getTracks() { return [...this.tracks]; }
   getAudioTracks() { return this.tracks.filter(track => track.kind === 'audio'); }
   getVideoTracks() { return this.tracks.filter(track => track.kind === 'video'); }
@@ -165,5 +166,121 @@ it('cancela el selector sin emitir cambios y detiene la captura si recibe SCREEN
   await call.toggleScreen();
   expect(screen.stop).toHaveBeenCalledOnce();
   expect(call.getSnapshot()).toMatchObject({ screen: false, notice: 'Luis Díaz ya está presentando su pantalla.' });
+  call.close();
+});
+/** Web Audio de prueba: registra qué pistas se conectan a la mezcla. */
+function fakeAudioContext() {
+  const connected = new Set<MediaStreamTrack>();
+  const mixed = { kind: 'audio', readyState: 'live', stop: vi.fn() } as unknown as MediaStreamTrack;
+  const close = vi.fn().mockResolvedValue(undefined);
+  class TestAudioContext {
+    resume = vi.fn().mockResolvedValue(undefined);
+    close = close;
+    createMediaStreamDestination() {
+      const stream = new TestStream();
+      stream.addTrack(mixed);
+      return { stream };
+    }
+    createMediaStreamSource(stream: TestStream) {
+      const [track] = stream.getTracks();
+      return { connect: () => connected.add(track), disconnect: () => connected.delete(track) };
+    }
+  }
+  vi.stubGlobal('AudioContext', TestAudioContext);
+  return { connected, mixed, close };
+}
+
+it('comparte el audio de la pestaña mezclado con el micrófono y lo suelta al dejar de presentar', async () => {
+  const { call, capture } = fixture();
+  const display = vi.fn();
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture, getDisplayMedia: display } });
+  const audio = fakeAudioContext();
+  const mic = device('audio');
+  capture.mockResolvedValueOnce(mic.stream);
+  const screen = device('video');
+  const tab = { kind: 'audio', readyState: 'live', stop: vi.fn() } as unknown as MediaStreamTrack;
+  screen.stream.addTrack(tab);
+  display.mockResolvedValueOnce(screen.stream);
+
+  await call.toggle('audio');
+  await call.toggleScreen(true);
+
+  expect(display).toHaveBeenCalledWith({ video: true, audio: true });
+  expect(tab.stop).not.toHaveBeenCalled();
+  expect([...audio.connected]).toEqual([mic.stream.tracks[0], tab]);
+  // Sale una sola pista de audio (la mezcla) por el canal ya negociado.
+  const local = call.getSnapshot().streams.get('ana')!;
+  expect(local.getAudioTracks()).toEqual([audio.mixed]);
+  expect(call.getSnapshot()).toMatchObject({ screen: true, tabAudio: true, audio: true });
+  expect(call.getSnapshot().notice).toContain('con el audio de la pestaña');
+
+  // Con el micrófono apagado, la pestaña se sigue escuchando.
+  await call.toggle('audio');
+  expect([...audio.connected]).toEqual([tab]);
+  expect(call.getSnapshot()).toMatchObject({ audio: false, tabAudio: true });
+
+  await call.toggleScreen();
+  expect(tab.stop).toHaveBeenCalled();
+  expect(audio.close).toHaveBeenCalled();
+  expect(call.getSnapshot()).toMatchObject({ screen: false, tabAudio: false });
+  expect(call.getSnapshot().streams.get('ana')!.getAudioTracks()).toEqual([]);
+  call.close();
+});
+
+it('sin la casilla de audio no pide sonido, y explica si el navegador no lo compartió', async () => {
+  const { call, capture } = fixture();
+  const display = vi.fn();
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture, getDisplayMedia: display } });
+  display.mockResolvedValueOnce(device('video').stream);
+  await call.toggleScreen();
+  expect(display).toHaveBeenLastCalledWith({ video: true, audio: false });
+  await call.toggleScreen();
+
+  display.mockResolvedValueOnce(device('video').stream);
+  await call.toggleScreen(true);
+  expect(call.getSnapshot()).toMatchObject({ screen: true, tabAudio: false });
+  expect(call.getSnapshot().notice).toContain('sin audio');
+  call.close();
+});
+
+it('cambia de micrófono en vivo, vuelve al predeterminado si el elegido ya no está y elige la salida de audio', async () => {
+  const { call, capture } = fixture();
+  const devices = [
+    { kind: 'audioinput', deviceId: 'default', label: 'Predeterminado' },
+    { kind: 'audioinput', deviceId: 'usb', label: 'Diadema USB' },
+    { kind: 'audiooutput', deviceId: 'parlantes', label: 'Parlantes' },
+    { kind: 'videoinput', deviceId: '', label: '' },
+  ];
+  const listen = vi.fn();
+  vi.stubGlobal('navigator', { mediaDevices: {
+    getUserMedia: capture, enumerateDevices: vi.fn().mockResolvedValue(devices),
+    addEventListener: listen, removeEventListener: vi.fn(),
+  } });
+  const first = device('audio');
+  const second = device('audio');
+  capture.mockResolvedValueOnce(first.stream).mockResolvedValueOnce(second.stream);
+
+  await call.toggle('audio');
+  await vi.waitFor(() => expect(call.getSnapshot().devices.audio).toHaveLength(2));
+  // Sin identificador (antes del permiso) no se puede elegir: no se lista.
+  expect(call.getSnapshot().devices.video).toEqual([]);
+  expect(listen).toHaveBeenCalledWith('devicechange', expect.any(Function));
+
+  await call.selectDevice('audio', 'usb');
+  expect(capture).toHaveBeenLastCalledWith({ audio: { deviceId: { exact: 'usb' } } });
+  expect(first.stop).toHaveBeenCalled();
+  expect(call.getSnapshot().streams.get('ana')!.getAudioTracks()).toEqual(second.stream.tracks);
+  expect(call.getSnapshot()).toMatchObject({ audio: true, selected: { audio: 'usb' }, notice: 'Cambiaste el micrófono a «Diadema USB».' });
+
+  await call.selectDevice('output', 'parlantes');
+  expect(call.getSnapshot().selected.output).toBe('parlantes');
+
+  // Si la diadema se desconecta, al volver a encender se usa el predeterminado.
+  await call.toggle('audio');
+  const third = device('audio');
+  capture.mockRejectedValueOnce(new DOMException('', 'OverconstrainedError')).mockResolvedValueOnce(third.stream);
+  await call.toggle('audio');
+  expect(capture).toHaveBeenLastCalledWith({ audio: true });
+  expect(call.getSnapshot().audio).toBe(true);
   call.close();
 });

@@ -412,18 +412,23 @@ describe('US-10 | chat de la sala', () => {
     expect(input).toHaveFocus();
   });
 
-  it('anuncia los mensajes nuevos con el panel cerrado y los cuenta en el botón Chat (US-15)', async () => {
+  it('anuncia los mensajes nuevos con el panel cerrado y los cuenta en el botón del encabezado (US-15)', async () => {
     const { user, events } = await openChat();
     await user.click(screen.getByRole('button', { name: 'Cerrar panel' }));
-    expect(screen.queryByRole('textbox', { name: 'Escribe un mensaje' })).not.toBeInTheDocument();
+    // El panel sigue montado para deslizarse al cerrar, pero queda inerte (sin foco ni lector).
+    const panel = document.getElementById('room-panel');
+    expect(panel).toHaveAttribute('inert');
+    expect(panel).not.toHaveClass('is-open');
     act(() => events.messageReceived(message));
     const announcement = screen.getByText('Luis Díaz: ¿Estudiamos?');
     expect(announcement.closest('[aria-live="polite"]')).toBeInTheDocument();
-    expect(announcement.closest('[hidden]')).toBeNull();
-    const chatButton = screen.getByRole('button', { name: 'Chat 1 mensaje nuevo' });
-    await user.click(chatButton);
+    expect(announcement.closest('[hidden], [inert]')).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Mostrar panel de chat y participantes, 1 mensaje nuevo' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(panel).not.toHaveAttribute('inert');
     expect(screen.getByRole('textbox', { name: 'Escribe un mensaje' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Chat' }).find(b => b.getAttribute('aria-controls') === 'room-panel')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Ocultar panel de chat y participantes' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('anuncia solo mensajes de la sala, sin duplicar ni mover el foco; respeta a quien lee arriba', async () => {
@@ -585,14 +590,15 @@ describe('US-14 | confirmación al salir de la sala', () => {
 
     const dialog = screen.getByRole('alertdialog', { name: '¿Salir de la sala?' });
     expect(within(dialog).getByText(older.name)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    expect(within(dialog).getByRole('button', { name: 'Seguir en la sala' })).toHaveFocus();
+    expect(within(dialog).getByText('Si no eliges una opción en 2 minutos, saldrás automáticamente de la sala.')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(leaveTrigger).toHaveFocus();
 
     await user.click(leaveTrigger);
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Salir de la sala' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Salir ahora' }));
     expect(await screen.findByRole('heading', { name: '¡Hola, Ana!' })).toBeInTheDocument();
   });
 });
