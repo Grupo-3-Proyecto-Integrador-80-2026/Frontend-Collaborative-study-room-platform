@@ -43,6 +43,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ isLoggedIn, isLoggingOut, 
                 </>
               )}
               <li><Link to="/estado" className={darkLink}>Estado de la conexión</Link></li>
+              <li><Link to="/accesibilidad" className={darkLink}>Accesibilidad</Link></li>
             </ul>
           </nav>
           <p className="text-xs text-slate-400">© 2026 {APP_NAME} · Comunidad Universitaria.</p>
@@ -63,7 +64,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ isLoggedIn, isLoggingOut, 
           <span className="font-semibold text-slate-800">{APP_NAME}</span>
         </div>
         <nav aria-label="Enlaces del pie de página">
-          <ul className="flex items-center gap-6">
+          <ul className="flex flex-wrap items-center justify-center gap-x-6">
             {isProfile || isRoom ? (
               <li>
                 <Link to="/panel" className="min-h-11 flex items-center font-semibold text-indigo-600 hover:text-indigo-700">
@@ -83,6 +84,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ isLoggedIn, isLoggingOut, 
                 )}
               </>
             )}
+            <li><Link to="/accesibilidad" className={lightLink}>Accesibilidad</Link></li>
           </ul>
         </nav>
       </div>
