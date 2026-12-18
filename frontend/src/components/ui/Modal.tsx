@@ -12,6 +12,8 @@ interface ModalProps {
   role?: 'dialog' | 'alertdialog';
   description?: React.ReactNode;
   descriptionId?: string;
+  /** Más textos del cuerpo que se leen al abrir, además de `description` (ids separados por espacios). */
+  describedBy?: string;
   /** Ícono destacado a la izquierda del título. */
   icon?: React.ReactNode;
   closeLabel: string;
@@ -33,6 +35,7 @@ export const Modal: React.FC<ModalProps> = ({
   role = 'dialog',
   description,
   descriptionId,
+  describedBy,
   icon,
   closeLabel,
   busy = false,
@@ -106,7 +109,7 @@ export const Modal: React.FC<ModalProps> = ({
         role={role}
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-describedby={[description ? descriptionId : '', describedBy ?? ''].filter(Boolean).join(' ') || undefined}
         className={`bg-white rounded-2xl border border-slate-200 shadow-2xl w-full ${size === 'lg' ? 'max-w-lg' : 'max-w-md'} p-5 sm:p-6 max-h-[90vh] overflow-y-auto`}
       >
         <div className="flex items-start justify-between gap-4 mb-4">

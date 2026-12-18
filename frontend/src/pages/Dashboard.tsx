@@ -79,7 +79,7 @@ export default function Dashboard() {
     setNotice(undefined);
     if (hadFocus) pageTitle.current?.focus();
   };
-  useAutoDismiss(notice, dismissNotice);
+  useAutoDismiss(notice, dismissNotice, { ref: noticeRef });
 
   const firstName = profile?.firstName || 'Estudiante';
 

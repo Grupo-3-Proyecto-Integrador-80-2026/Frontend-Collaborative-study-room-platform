@@ -423,6 +423,8 @@ describe('US-10 | chat de la sala', () => {
     const announcement = screen.getByText('Luis Díaz: ¿Estudiamos?');
     expect(announcement.closest('[aria-live="polite"]')).toBeInTheDocument();
     expect(announcement.closest('[hidden], [inert]')).toBeNull();
+    // En celular, el nombre empieza con lo que se ve («Chat» y el número) para el control por voz (WCAG 2.5.3).
+    expect(screen.getByRole('button', { name: /^Chat \d+ personas? conectadas?, 1 mensaje nuevo$/ })).toHaveAttribute('aria-controls', 'room-panel');
     const toggle = screen.getByRole('button', { name: 'Mostrar panel de chat y participantes, 1 mensaje nuevo' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);

@@ -15,6 +15,7 @@ import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
 import Room from './pages/Room';
 import NotFound from './pages/NotFound';
+import Accessibility from './pages/Accessibility';
 import ConnectionStatus from './pages/ConnectionStatus';
 
 const PAGE_TITLES: Record<string, string> = {
@@ -108,6 +109,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/estado" element={<ConnectionStatus />} />
+            <Route path="/accesibilidad" element={<Accessibility />} />
 
             {/* Rutas exclusivas para usuarios sin sesión */}
             <Route

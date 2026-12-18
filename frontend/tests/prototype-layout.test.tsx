@@ -227,3 +227,32 @@ describe('Login del prototipo', () => {
     expect(await screen.findByText(/te enviamos las instrucciones/)).toBeInTheDocument();
   });
 });
+
+describe('Declaración de accesibilidad (US-15)', () => {
+  beforeEach(() => { mocks.auth.currentUser = null; });
+
+  it('está publicada en /accesibilidad, enlazada desde el pie de página y sin violaciones de axe', async () => {
+    const { default: Accessibility } = await import('../src/pages/Accessibility');
+    const { container } = render(
+      <MemoryRouter initialEntries={['/accesibilidad']}>
+        <AuthProvider>
+          <Layout>
+            <Routes>
+              <Route path="/accesibilidad" element={<Accessibility />} />
+            </Routes>
+          </Layout>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Declaración de accesibilidad' })).toBeInTheDocument();
+    expect(document.title).toBe('Declaración de accesibilidad · Aulink');
+    for (const name of ['Nuestro compromiso', 'Estado de cumplimiento', 'Qué hicimos para que sea accesible', 'Limitaciones conocidas', 'Cómo lo evaluamos', '¿Encontraste una barrera?']) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('link', { name: /Reportar un problema de accesibilidad/ })).toHaveAttribute('target', '_blank');
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('link', { name: 'Accesibilidad' })).toHaveAttribute('href', '/accesibilidad');
+    const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
+    expect(results.violations).toEqual([]);
+  });
+});
