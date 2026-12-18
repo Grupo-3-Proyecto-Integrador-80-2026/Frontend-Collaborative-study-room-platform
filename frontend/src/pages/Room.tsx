@@ -111,12 +111,13 @@ function RoomView({ id }: { id: string }) {
     return () => window.clearTimeout(timer);
   }, [justCreated]);
 
-  // Los avisos de confirmación (p. ej., «Nombre actualizado») se cierran solos a los 6 s.
+  // Los avisos de confirmación (p. ej., «Nombre actualizado») se cierran solos a los 6 s,
+  // salvo mientras el puntero o el foco están sobre ellos.
   useAutoDismiss(notice, () => {
     const hadFocus = noticeRef.current?.contains(document.activeElement);
     setNotice('');
     if (hadFocus) titleRef.current?.focus();
-  });
+  }, { ref: noticeRef });
 
   useEffect(() => {
     if (!firebaseUser || !isRoomId(id)) return;
@@ -208,9 +209,12 @@ function RoomView({ id }: { id: string }) {
     requestAnimationFrame(() => opener?.focus());
   };
   const unreadText = unreadChat > 0 ? `, ${unreadChat > 9 ? 'más de 9' : unreadChat} ${unreadChat === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}` : '';
+  // El nombre de los botones sale de su contenido, con textos solo para el lector: así siempre
+  // contiene lo que se ve (WCAG 2.5.3), también el número de la insignia.
   const unreadBadge = unreadChat > 0 && (
-    <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid min-w-5 h-5 place-items-center rounded-full bg-rose-600 px-1 text-xs font-bold text-white">
-      {unreadChat > 9 ? '9+' : unreadChat}
+    <span className="absolute -right-1.5 -top-1.5 grid min-w-5 h-5 place-items-center rounded-full bg-rose-600 px-1 text-xs font-bold text-white">
+      <span aria-hidden="true">{unreadChat > 9 ? '9+' : unreadChat}</span>
+      <span className="sr-only">{unreadText}</span>
     </span>
   );
   const headerButton = 'relative min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap';
@@ -218,23 +222,23 @@ function RoomView({ id }: { id: string }) {
   // en celular y tableta, el botón «Chat» lo abre encima de la llamada.
   const panelToggles = <>
     <button ref={desktopToggleRef} type="button" aria-expanded={panelOpen} aria-controls="room-panel"
-      aria-label={`${panelOpen ? 'Ocultar' : 'Mostrar'} panel de chat y participantes${unreadText}`}
       title={panelOpen ? 'Ocultar panel lateral' : 'Mostrar panel lateral'}
       onClick={() => (panelOpen ? closePanel() : showPanel(panelTab))}
       className={`${headerButton} hidden lg:inline-flex ${panelOpen
         ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
         : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
       {panelOpen ? <PanelRightClose size={16} aria-hidden="true" /> : <PanelRightOpen size={16} aria-hidden="true" />}
-      <span>{panelOpen ? 'Ocultar panel' : 'Mostrar panel'}</span>
+      <span>{panelOpen ? 'Ocultar panel' : 'Mostrar panel'}{' '}<span className="sr-only">de chat y participantes</span></span>
       {!panelOpen && unreadBadge}
     </button>
     <button ref={narrowToggleRef} type="button" aria-expanded={panelOpen} aria-controls="room-panel"
-      aria-label={`Abrir chat y participantes, ${people.length} ${people.length === 1 ? 'conectada' : 'conectadas'}${unreadText}`}
       title="Abrir chat y participantes" onClick={() => showPanel('chat')}
       className={`${headerButton} inline-flex lg:hidden !px-2.5 sm:!px-3 border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100`}>
       <MessageSquare size={16} aria-hidden="true" />
-      <span>Chat</span>
-      <span aria-hidden="true" className="rounded-full bg-indigo-600 px-1.5 text-xs font-bold tabular-nums text-white">{people.length}</span>
+      <span>Chat</span>{' '}
+      <span className="rounded-full bg-indigo-600 px-1.5 text-xs font-bold tabular-nums text-white">
+        {people.length}{' '}<span className="sr-only">{people.length === 1 ? 'persona conectada' : 'personas conectadas'}</span>
+      </span>
       {!chatVisible && unreadBadge}
     </button>
   </>;

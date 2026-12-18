@@ -16,6 +16,7 @@ const MEASURES = [
   'El texto y los controles cumplen el contraste mínimo de WCAG 2.2 AA. Los controles cumplen el tamaño mínimo de WCAG 2.2 y los principales miden al menos 44 × 44 píxeles.',
   'El diseño se adapta desde 320 píxeles de ancho y con zoom de hasta 200 % sin perder contenido ni funciones.',
   'Las animaciones se desactivan si el sistema tiene activada la opción de reducir el movimiento.',
+  'Los avisos que se cierran solos esperan mientras el puntero o el foco están sobre ellos. Al pedir salir de una sala, el lector anuncia que la salida es automática a los 2 minutos y avisa cuando quedan 30 segundos; «Seguir en la sala» la cancela.',
 ];
 
 const LIMITATIONS = [
@@ -29,7 +30,7 @@ const LIMITATIONS = [
   },
   {
     title: 'Audio de la pestaña y salida de audio',
-    text: 'Compartir el audio de una pestaña depende del navegador (funciona en Chrome y Edge). Safari no permite elegir por dónde suena el audio, así que esa opción no aparece allí.',
+    text: 'Compartir el audio de una pestaña depende del navegador: funciona en Chrome y Edge. Si el navegador no permite elegir por dónde suena el audio, esa opción no aparece.',
   },
   {
     title: 'Contenido que comparten los participantes',
@@ -98,7 +99,8 @@ export default function Accessibility() {
         <h2 id="evaluation" className={heading}>Cómo lo evaluamos</h2>
         <ul className="space-y-2.5 text-sm sm:text-base text-slate-700 leading-relaxed list-disc pl-5 marker:text-indigo-600">
           <li className="[text-wrap:pretty]">Revisión automática con Lighthouse y axe-core de cada pantalla, en computador y en celular.</li>
-          <li className="[text-wrap:pretty]">Recorrido de las tareas principales solo con teclado y con el lector de pantalla NVDA.</li>
+          <li className="[text-wrap:pretty]">Recorrido de las tareas principales solo con teclado y con el lector de pantalla NVDA, a cargo del rol de QA y accesibilidad del equipo.</li>
+          <li className="[text-wrap:pretty]">Pruebas automáticas de foco visible y no tapado, tamaño de los controles, reflujo a 320 píxeles y anuncios de la sala.</li>
           <li className="[text-wrap:pretty]">Revisión de los criterios A y AA de WCAG 2.2, incluidos los nuevos de esa versión (foco no oculto, tamaño de los objetivos y autenticación accesible).</li>
         </ul>
         <p className="mt-4 text-sm text-slate-600 [text-wrap:pretty]">

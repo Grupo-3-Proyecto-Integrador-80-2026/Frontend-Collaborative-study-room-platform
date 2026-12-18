@@ -58,12 +58,24 @@ describe('Aviso de confirmación del Panel', () => {
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
   });
 
-  it('si el foco estaba en el aviso, pasa al título del Panel', async () => {
+  it('no se cierra mientras el foco o el puntero están en el aviso, y vuelve a contar al salir (WCAG 2.2.1)', async () => {
     renderPanel();
     await screen.findByText(notice);
-    screen.getByRole('button', { name: 'Cerrar mensaje' }).focus();
+    const close = screen.getByRole('button', { name: 'Cerrar mensaje' });
+    act(() => close.focus());
+    act(() => vi.advanceTimersByTime(AUTO_DISMISS_MS * 3));
+    expect(screen.getByText(notice)).toBeInTheDocument();
+
+    act(() => screen.getByRole('heading', { level: 1 }).focus());
+    act(() => vi.advanceTimersByTime(AUTO_DISMISS_MS - 1000));
+    expect(screen.getByText(notice)).toBeInTheDocument();
+
+    const box = close.closest('[role="status"], [role="alert"]')?.parentElement ?? close.parentElement!;
+    act(() => { box.dispatchEvent(new PointerEvent('pointerenter')); });
+    act(() => vi.advanceTimersByTime(AUTO_DISMISS_MS * 2));
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    act(() => { box.dispatchEvent(new PointerEvent('pointerleave')); });
     act(() => vi.advanceTimersByTime(AUTO_DISMISS_MS));
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });
