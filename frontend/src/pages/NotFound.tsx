@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
+import { APP_NAME } from '../components/layout/AppHeader';
 
 export default function NotFound() {
   return (
@@ -13,7 +14,7 @@ export default function NotFound() {
           Página no encontrada
         </h1>
         <p className="text-sm text-slate-600 max-w-md mx-auto mb-6 [text-wrap:pretty]">
-          La dirección que abriste no existe en el Salón de Estudio Colaborativo o fue trasladada.
+          La dirección que abriste no existe en {APP_NAME} o fue trasladada.
         </p>
         <Link
           to="/"

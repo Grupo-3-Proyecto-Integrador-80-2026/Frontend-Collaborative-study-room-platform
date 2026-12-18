@@ -9,6 +9,7 @@ interface AppFooterProps {
 }
 
 const lightLink = 'min-h-11 flex items-center hover:text-indigo-700 transition-colors';
+const darkLink = 'min-h-11 flex items-center hover:text-white transition-colors';
 
 // Pie del prototipo: oscuro en Inicio y claro en el resto, con los enlaces de cada pantalla.
 // Deja espacio abajo en celular para que la barra inferior no lo tape.
@@ -25,13 +26,26 @@ export const AppFooter: React.FC<AppFooterProps> = ({ isLoggedIn, isLoggingOut, 
           </div>
           <nav aria-label="Enlaces del pie de página">
             <ul className="flex flex-col sm:flex-row items-center gap-1 sm:gap-6 text-sm">
-              <li><Link to="/perfil" className="min-h-11 flex items-center hover:text-white transition-colors">Mi perfil</Link></li>
-              <li><Link to="/ingreso" className="min-h-11 flex items-center hover:text-white transition-colors">Iniciar sesión</Link></li>
-              <li><Link to="/registro" className="min-h-11 flex items-center hover:text-white transition-colors">Crear cuenta</Link></li>
-              <li><Link to="/estado" className="min-h-11 flex items-center hover:text-white transition-colors">Estado de la conexión</Link></li>
+              <li><Link to="/panel" className={darkLink}>Panel</Link></li>
+              {isLoggedIn ? (
+                <>
+                  <li><Link to="/perfil" className={darkLink}>Mi perfil</Link></li>
+                  <li>
+                    <button type="button" onClick={onLogout} disabled={isLoggingOut} className="min-h-11 flex items-center text-rose-300 hover:text-rose-200 transition-colors cursor-pointer disabled:opacity-60">
+                      {isLoggingOut ? 'Cerrando...' : 'Cerrar sesión'}
+                    </button>
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li><Link to="/ingreso" className={darkLink}>Iniciar sesión</Link></li>
+                  <li><Link to="/registro" className={darkLink}>Crear cuenta</Link></li>
+                </>
+              )}
+              <li><Link to="/estado" className={darkLink}>Estado de la conexión</Link></li>
             </ul>
           </nav>
-          <p className="text-xs text-slate-400">© 2026 Salón de Estudio Colaborativo Universitario.</p>
+          <p className="text-xs text-slate-400">© 2026 {APP_NAME} · Comunidad Universitaria.</p>
         </div>
       </footer>
     );

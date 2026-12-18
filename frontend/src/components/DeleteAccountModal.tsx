@@ -4,6 +4,7 @@ import { ApiError, profileApi } from '../services/api';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { Alert } from './ui/Alert';
+import { APP_NAME } from './layout/AppHeader';
 
 interface DeleteAccountModalProps {
   isOpen: boolean;
@@ -66,7 +67,7 @@ export const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ isOpen, 
         <p className="font-semibold text-slate-900">Al confirmar la eliminación ocurrirá lo siguiente:</p>
         <ul className="space-y-2 list-disc pl-5">
           <li>
-            <strong>Borrado permanente de tu cuenta:</strong> se eliminarán tu perfil, tu avatar y tu acceso al Salón de Estudio Colaborativo.
+            <strong>Borrado permanente de tu cuenta:</strong> se eliminarán tu perfil, tu avatar y tu acceso a {APP_NAME}.
           </li>
           <li>
             <strong>Liberación de tu nombre de usuario:</strong>{' '}
