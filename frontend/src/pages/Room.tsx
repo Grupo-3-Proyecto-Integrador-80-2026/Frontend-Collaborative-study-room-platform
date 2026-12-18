@@ -19,6 +19,7 @@ import { Toast } from '../components/ui/Toast';
 import { ErrorBanner, LoadingBanner } from '../components/ui/StatusBanner';
 import { useSpeakingUsers } from '../hooks/useSpeakingUsers';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { APP_NAME } from '../components/layout/AppHeader';
 
 type LoadState = 'loading' | 'connecting' | 'ready' | 'not-found' | 'forbidden' | 'error' | 'realtime-error';
 
@@ -78,6 +79,15 @@ function RoomView({ id }: { id: string }) {
   const createdRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const deletingHere = useRef(false);
+
+  // Título de la pestaña: el nombre de la sala en cuanto se conoce, como en el prototipo.
+  const nameKnown = loadState === 'connecting' || loadState === 'ready' || loadState === 'realtime-error';
+  const tabTitle = loadState === 'not-found' ? 'Sala no encontrada'
+    : loadState === 'forbidden' ? 'Sala sin acceso'
+    : nameKnown ? name : 'Sala';
+  useEffect(() => {
+    document.title = `${tabTitle} · ${APP_NAME}`;
+  }, [tabTitle]);
   const room = { id, name };
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const leaveDeleted = (host: boolean) => navigate('/panel', { replace: true,

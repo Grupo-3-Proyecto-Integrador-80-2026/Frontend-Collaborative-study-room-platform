@@ -193,12 +193,14 @@ describe('US-06 | vista base de la sala', () => {
     vi.spyOn(roomsApi, 'getById').mockResolvedValue({ success: true, room: older });
     renderAt(`/salas/${older.id}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Física II' })).toBeInTheDocument();
+    expect(document.title).toBe('Física II · Aulink');
   });
 
   it('informa cuando el servidor confirma que el ID no existe', async () => {
     vi.spyOn(roomsApi, 'getById').mockRejectedValue(new ApiError(404, 'ROOM_NOT_FOUND', 'No existe.'));
     renderAt('/salas/ZZZZZZZZZZZZZZZZZZZ9');
     expect(await screen.findByRole('heading', { name: 'No encontramos esta sala' })).toBeInTheDocument();
+    expect(document.title).toBe('Sala no encontrada · Aulink');
     await waitFor(() => expect(screen.getByRole('link', { name: 'Volver al panel' })).toBeInTheDocument());
   });
 });
@@ -297,6 +299,7 @@ describe('US-07 | gestión de salas', () => {
     const events = vi.mocked(watchRoom).mock.calls[0][2];
     act(() => events.renamed('Literatura'));
     expect(screen.getByRole('heading', { name: 'Literatura' })).toBeInTheDocument();
+    expect(document.title).toBe('Literatura · Aulink');
     act(() => events.deleted());
     const alert = await screen.findByRole('alertdialog', { name: 'El anfitrión eliminó la sala «Literatura»' });
     expect(within(alert).getByRole('button', { name: 'Ir al Panel' })).toHaveFocus();

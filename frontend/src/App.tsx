@@ -22,11 +22,10 @@ const PAGE_TITLES: Record<string, string> = {
   '/': 'Inicio',
   '/ingreso': 'Iniciar sesión',
   '/registro': 'Crear cuenta',
-  '/registro/usuario': 'Elegir nombre de usuario',
+  '/registro/usuario': 'Finalizar perfil con Google',
   '/panel': 'Panel',
   '/perfil': 'Mi perfil',
   '/estado': 'Estado de la conexión',
-  '/ayuda': 'Ayuda',
   '/accesibilidad': 'Declaración de accesibilidad',
 };
 
@@ -48,9 +47,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     PAGE_TITLES[location.pathname] ||
     (isRoom ? 'Sala' : 'Página no encontrada');
 
+  // La sala pone su propio título, con el nombre de la sala, cuando lo conoce.
   React.useEffect(() => {
-    document.title = `${currentPage} · ${APP_NAME}`;
-  }, [currentPage]);
+    if (!isRoom) document.title = `${currentPage} · ${APP_NAME}`;
+  }, [currentPage, isRoom]);
 
   const handleLogout = async () => {
     setLogoutError(false);
