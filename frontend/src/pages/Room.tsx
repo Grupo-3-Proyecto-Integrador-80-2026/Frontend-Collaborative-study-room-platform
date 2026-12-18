@@ -269,7 +269,7 @@ function RoomView({ id }: { id: string }) {
         onLeave={() => setShowLeaveModal(true)}
       />
     ) : (
-      <CallControls call={null} state={media} />
+      <CallControls call={null} state={media} connecting onLeave={() => setShowLeaveModal(true)} />
     )}
   />;
   const retry = () => {

@@ -123,8 +123,10 @@ function SplitControl({ tone, children, chooserLabel, open, onChooser, chooserRe
   </div>;
 }
 
-export function CallControls({ call, state, uid, presenterUid, presenterName, onLeave }: {
+export function CallControls({ call, state, uid, presenterUid, presenterName, onLeave, connecting = false }: {
   call: RoomCall | null;
+  /** La sala aún se conecta: solo se muestra «Salir», sin avisar que no hay videollamada. */
+  connecting?: boolean;
   state: typeof idleCall;
   uid?: string;
   presenterUid?: string | null;
@@ -271,7 +273,9 @@ export function CallControls({ call, state, uid, presenterUid, presenterName, on
           </Button>
         </div>
       </Modal>, document.body)}
-    </> : (
+    </> : connecting ? (
+      <div className="room-bar flex items-center justify-center">{leave}</div>
+    ) : (
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         <p className="text-sm text-slate-200">La videollamada no está disponible en esta conexión o navegador. Puedes seguir en el chat.</p>
         {leave}

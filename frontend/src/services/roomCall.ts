@@ -6,6 +6,7 @@ export type ControlMedium = Medium | 'screen';
 /** Micrófono, cámara o salida de audio (altavoces o audífonos). */
 export type DeviceKind = Medium | 'output';
 export interface DeviceOption { id: string; label: string }
+export interface DevicePreferences { chosen: Partial<Record<Medium, string>>; output: string }
 
 const device = { audio: 'el micrófono', video: 'la cámara' };
 
@@ -419,7 +420,9 @@ export class RoomCall {
 
     this.update({ busy: new Set(this.state.busy).add('screen'), notice: '', screenError: null });
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: withAudio });
+      // Sin el audio del sistema: con la pantalla entera se oirían de vuelta las voces de la llamada.
+      const options = withAudio ? { video: true, audio: true, systemAudio: 'exclude' } : { video: true, audio: false };
+      const stream = await navigator.mediaDevices.getDisplayMedia(options as DisplayMediaStreamOptions);
       const track = stream.getTracks().find(item => item.kind === 'video' && item.readyState === 'live');
       // Solo algunas fuentes traen audio (una pestaña de Chrome, o la pantalla entera en Windows).
       const sound = withAudio ? stream.getAudioTracks().find(item => item.readyState === 'live') ?? null : null;
@@ -514,6 +517,16 @@ export class RoomCall {
     if (!this.closed && this.socket.connected) {
       await this.socket.timeout(8000).emitWithAck('screen:stop', { roomId: this.roomId }).catch(() => {});
     }
+  }
+
+  /** Dispositivos elegidos, para conservarlos si se corta la conexión y se crea otra llamada. */
+  preferences(): DevicePreferences {
+    return { chosen: { ...this.chosen }, output: this.state.selected.output };
+  }
+
+  restorePreferences({ chosen, output }: DevicePreferences) {
+    this.chosen = { ...chosen };
+    this.update({ selected: { ...this.selection(), output } });
   }
 
   /** Dispositivos encendidos, para recuperarlos si se corta la conexión. */

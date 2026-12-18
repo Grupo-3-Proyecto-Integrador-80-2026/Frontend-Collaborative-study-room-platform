@@ -205,7 +205,7 @@ it('comparte el audio de la pestaña mezclado con el micrófono y lo suelta al d
   await call.toggle('audio');
   await call.toggleScreen(true);
 
-  expect(display).toHaveBeenCalledWith({ video: true, audio: true });
+  expect(display).toHaveBeenCalledWith({ video: true, audio: true, systemAudio: 'exclude' });
   expect(tab.stop).not.toHaveBeenCalled();
   expect([...audio.connected]).toEqual([mic.stream.tracks[0], tab]);
   // Sale una sola pista de audio (la mezcla) por el canal ya negociado.
@@ -282,5 +282,14 @@ it('cambia de micrófono en vivo, vuelve al predeterminado si el elegido ya no e
   await call.toggle('audio');
   expect(capture).toHaveBeenLastCalledWith({ audio: true });
   expect(call.getSnapshot().audio).toBe(true);
+
+  // Tras un corte se crea otra llamada: conserva la salida elegida (la diadema ya no estaba).
+  const prefs = call.preferences();
   call.close();
+  const { call: next } = fixture();
+  next.restorePreferences(prefs);
+  expect(next.getSnapshot().selected).toEqual({ audio: '', video: '', output: 'parlantes' });
+  next.restorePreferences({ chosen: { video: 'cam' }, output: '' });
+  expect(next.getSnapshot().selected.video).toBe('cam');
+  next.close();
 });

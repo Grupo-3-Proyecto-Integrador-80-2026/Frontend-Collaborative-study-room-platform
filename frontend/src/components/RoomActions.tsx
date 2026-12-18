@@ -70,7 +70,12 @@ export function RoomActions({ room, inRoom, onRenamed, onDeleted, onDeletingChan
         </div>
       </div>
       {action === 'edit' && <RoomNameModal isOpen room={room} onClose={() => setAction(null)}
-        onRenamed={(name) => { setAction(null); onRenamed(name); }} />}
+        onRenamed={(name) => {
+          setAction(null);
+          // En la sala, el menú se cierra para no tapar el aviso y el foco vuelve a «Acciones de la sala».
+          if (inRoom) { setExpanded(false); requestAnimationFrame(() => toggle.current?.focus()); }
+          onRenamed(name);
+        }} />}
       {action === 'delete' && <Modal isOpen busy={busy} onClose={() => setAction(null)} initialFocusRef={cancel}
         titleId="delete-room-title" title={`¿Eliminar la sala «${room.name}»?`} closeLabel="Cerrar ventana de eliminar sala"
         size="lg" icon={<TriangleAlert className="text-rose-700 shrink-0" aria-hidden="true" />}
